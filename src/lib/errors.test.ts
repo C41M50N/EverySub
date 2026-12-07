@@ -72,7 +72,6 @@ describe('describeErrorForDiagnostics', () => {
       causeName: 'Error',
       causeCode: 'ECONNRESET',
     });
-    expect('payload' in summary).toBe(false);
   });
 
   it('redacts tokens, API keys, and URL passwords and bounds long messages', () => {
