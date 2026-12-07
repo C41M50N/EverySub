@@ -1,8 +1,13 @@
 import { Link, createFileRoute, redirect } from '@tanstack/react-router';
 import { useState } from 'react';
 
+import { DevEnvironmentBadge } from '@/components/dev-environment-badge';
 import { Spinner } from '@/components/ui/spinner';
 import { authClient } from '@/features/auth/client';
+import {
+  FALLBACK_REDIRECT,
+  getSafeRedirect,
+} from '@/features/auth/safe-redirect';
 import { getSession } from '@/features/auth/session';
 import {
   ArrowLeftIcon,
@@ -13,30 +18,22 @@ import { LoginShowcase } from '@/features/landing/components/login-showcase';
 import { CompactFooter } from '@/features/landing/components/site-footer';
 import { Wordmark } from '@/features/landing/components/wordmark';
 import { focusRing, landingButtonVariants } from '@/features/landing/styles';
+import { formatDocumentTitle } from '@/lib/document-title';
 import { cn } from '@/lib/utils';
 
 type LoginSearch = {
   redirect?: string;
+  /** Set by Better Auth when the OAuth callback fails. */
+  error?: string;
 };
 
-const FALLBACK_REDIRECT = '/dashboard';
-
-function getSafeRedirect(redirectTo?: string) {
-  if (!redirectTo) {
-    return FALLBACK_REDIRECT;
-  }
-
-  if (!redirectTo.startsWith('/') || redirectTo.startsWith('//')) {
-    return FALLBACK_REDIRECT;
-  }
-
-  return redirectTo;
-}
-
 export const Route = createFileRoute('/login')({
-  head: () => ({ meta: [{ title: 'Sign in · EverySub' }] }),
+  head: () => ({
+    meta: [{ title: formatDocumentTitle('Sign in · EverySub') }],
+  }),
   validateSearch: (search): LoginSearch => ({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+    error: typeof search.error === 'string' ? search.error : undefined,
   }),
   beforeLoad: async ({ search }) => {
     const session = await getSession();
@@ -65,24 +62,48 @@ function Login() {
     setErrorMessage(null);
 
     const callbackURL = getSafeRedirect(search.redirect);
-    const { error } = await authClient.signIn.social({
-      provider: 'google',
-      callbackURL,
-    });
+    // Failures after Google redirects back land here with `?error=`, keeping
+    // the original destination for the retry.
+    const errorCallbackURL =
+      callbackURL === FALLBACK_REDIRECT
+        ? '/login'
+        : `/login?${new URLSearchParams({ redirect: callbackURL })}`;
 
-    if (error) {
+    // On success the browser leaves for Google, so the button stays pending.
+    // Every failure path must release it.
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL,
+        errorCallbackURL,
+      });
+
+      if (error) {
+        setIsPending(false);
+        setErrorMessage(error.message || 'Unable to sign in right now.');
+      }
+    } catch {
       setIsPending(false);
-      setErrorMessage(error.message || 'Unable to sign in right now.');
+      setErrorMessage('Unable to sign in right now.');
     }
   };
+
+  const displayedError =
+    errorMessage ??
+    (!isPending && search.error
+      ? 'Sign-in didn’t finish. Please try again.'
+      : null);
 
   return (
     <div className="flex min-h-dvh bg-white text-ink scheme-light lg:p-4">
       <div className="flex grow flex-col justify-between gap-12 px-5 py-4 sm:px-10 sm:py-6">
         <header className="flex h-10 shrink-0 items-center justify-between gap-6">
-          <Link to="/" className={cn('flex rounded-md', focusRing)}>
-            <Wordmark />
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to="/" className={cn('flex rounded-md', focusRing)}>
+              <Wordmark />
+            </Link>
+            <DevEnvironmentBadge />
+          </div>
           <Link
             to="/"
             className={cn(
@@ -123,9 +144,9 @@ function Login() {
                 )}
                 Continue with Google
               </button>
-              {errorMessage ? (
+              {displayedError ? (
                 <p role="alert" className="text-sm/5.25 text-[#B42318]">
-                  {errorMessage}
+                  {displayedError}
                 </p>
               ) : (
                 <p className="text-sm/5.25 text-ink-muted">

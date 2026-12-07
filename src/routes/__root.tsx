@@ -17,6 +17,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { NotFoundPage } from '@/features/landing/components/not-found-page';
 import { umamiScript, usePageviewTracking } from '@/lib/analytics';
+import { formatDocumentTitle } from '@/lib/document-title';
 
 import appCss from '../styles.css?url';
 
@@ -35,14 +36,16 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'EverySub — Track and manage your subscriptions',
+        title: formatDocumentTitle(
+          'EverySub — Track and manage your subscriptions',
+        ),
       },
     ],
     links: [
       {
         rel: 'icon',
         type: 'image/svg+xml',
-        href: '/favicon.svg',
+        href: import.meta.env.DEV ? '/favicon-dev.svg' : '/favicon.svg',
       },
       {
         rel: 'stylesheet',

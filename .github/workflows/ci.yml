@@ -10,9 +10,12 @@ on:
 permissions:
   contents: read
 
+# Superseded branch runs are cancelled. Each push to main gets its own group,
+# because GitHub cancels a queued run when a newer one joins its group, and the
+# migrations job on main only checks the commits since the previous push.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -60,6 +63,97 @@ jobs:
         run: bun run build
         env:
           VARLOCK_ENV: test
+
+  # Production runs `bun run db:migrate` right before each deploy, so this job
+  # is the last chance to catch a migration problem before it reaches users.
+  migrations:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VARLOCK_ENV: test
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: everysub
+          POSTGRES_PASSWORD: everysub
+          POSTGRES_DB: everysub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username everysub --dbname everysub_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, to diff migrations against main.
+          fetch-depth: 0
+
+      - name: Setup
+        id: setup
+        uses: ./.github/setup
+
+      - name: Check snapshots and journal
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run db:check
+
+      - name: Check migrations against main
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # On main, everything before this push is applied. On any other
+          # branch, the change started at its merge-base, and production will
+          # have applied main's tip before this branch merges.
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+              base="$BEFORE_SHA"
+              # After a force push, the previous main is on no branch, so the
+              # checkout lacks it. Comparing with anything else could miss a
+              # removed or edited migration, so fail instead of guessing.
+              if ! git cat-file -e "${base}^{commit}" 2>/dev/null &&
+                ! git fetch --no-tags --quiet origin "$base"; then
+                echo "::error title=Previous main unavailable::Couldn't fetch ${base}, the commit main pointed to before this push, so migrations can't be compared with what production ran."
+                exit 1
+              fi
+            else
+              # A manual run re-checks main as deployed.
+              base="$(git rev-parse HEAD)"
+            fi
+            applied="$base"
+          else
+            base="$(git merge-base origin/main HEAD)"
+            applied="$(git rev-parse origin/main)"
+          fi
+          echo "Base ${base}, applied ${applied}"
+          bun scripts/check-migrations.ts "$base" "$applied"
+
+      # drizzle-kit exits 0 even when it can't finish without a terminal (an
+      # ambiguous rename asks which column was renamed), so require its
+      # "no changes" message as well as a clean drizzle/ folder.
+      - name: Check the schema matches the migrations
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          output="$(bun run db:generate </dev/null 2>&1)" || true
+          echo "$output"
+          if [[ "$output" != *"No schema changes"* || -n "$(git status --porcelain -- drizzle)" ]]; then
+            git status --porcelain -- drizzle
+            # Discard what generate wrote, so the next step applies only the
+            # committed migrations.
+            git checkout -- drizzle && git clean -fdq drizzle
+            echo "::error title=Schema and migrations differ::src/lib/db changes need a migration. Run bun run db:generate locally and commit the result."
+            exit 1
+          fi
+
+      - name: Apply all migrations to an empty database
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run db:migrate
 
   browser:
     # Browser tests cost flake and upkeep rather than minutes, so they run as

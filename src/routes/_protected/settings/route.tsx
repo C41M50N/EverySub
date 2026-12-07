@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { ArrowLeftIcon } from 'lucide-react';
 
+import { DevEnvironmentBadge } from '@/components/dev-environment-badge';
 import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute('/_protected/settings')({
@@ -46,6 +47,7 @@ function SettingsLayout() {
           <span className="text-sm text-muted-foreground">
             Account settings
           </span>
+          <DevEnvironmentBadge />
         </div>
       </header>
       <main className="mx-auto w-full max-w-3xl px-6 py-8">

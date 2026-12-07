@@ -8,6 +8,8 @@ Current project stage: Development. Data models are still evolving. No need to h
 
 # Development
 
-Don't run `db:generate` unless I explicitly tell you to.
+Don't run `db:generate` unless I explicitly tell you to. When generating migrations, review the generated SQL for destructive or blocking statements before committing, and never edit or delete a migration that is already on `main`.
+
+Run `bun run lint`, `bun run fmt:check`, `bun run typecheck`, `bun run test`, and `bun run build` before finishing a change.
 
 Follow [docs/testing.md](docs/testing.md) when writing or changing tests. Unit tests (`*.test.ts`) cover pure logic. Database tests (`*.db.test.ts`) cover server functions and jobs against a real Postgres started with `docker compose up --detach --wait`. Mock only external services, never the app's own modules.

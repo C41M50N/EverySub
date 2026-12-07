@@ -12,6 +12,7 @@ import {
 import { canDeliver } from '@/features/notifications/reminder-setup';
 import { ReminderSetupGuide } from '@/features/onboarding/components/reminder-setup-guide';
 import { validateNotificationSettingsSearch } from '@/features/onboarding/search';
+import { formatDocumentTitle } from '@/lib/document-title';
 
 export const Route = createFileRoute('/_protected/settings/notifications')({
   validateSearch: validateNotificationSettingsSearch,
@@ -24,7 +25,9 @@ export const Route = createFileRoute('/_protected/settings/notifications')({
         ? context.queryClient.ensureQueryData(collectionsQueryOptions())
         : undefined,
     ]),
-  head: () => ({ meta: [{ title: 'Notifications · EverySub' }] }),
+  head: () => ({
+    meta: [{ title: formatDocumentTitle('Notifications · EverySub') }],
+  }),
   component: NotificationSettingsPage,
 });
 

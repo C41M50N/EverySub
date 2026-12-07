@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import { dedupeCategoryNames, toCategoryNameKey } from '@/features/categories/names';
 import { getMyCollection } from '@/features/collections/server';
-import { db, type DbTransaction } from '@/lib/db';
+import { db, type DbExecutor, type DbTransaction } from '@/lib/db';
 import { CATEGORY_NAME_UNIQUE_CONSTRAINT, categoryTable } from '@/lib/db/category-schema';
 import { isUniqueViolation } from '@/lib/db/errors';
 
@@ -151,7 +151,7 @@ export async function assertCategoryInCollection(
   userId: string,
   collectionId: string,
   categoryId: string,
-  executor: typeof db | DbTransaction = db,
+  executor: DbExecutor = db,
 ) {
   const [category] = await executor
     .select({ id: categoryTable.id })

@@ -8,9 +8,9 @@ import {
   SettingsIcon,
   WalletIcon,
 } from 'lucide-react';
-import { toast } from 'sonner';
 
 import { CollectionSwitcher } from '@/components/collection-switcher';
+import { DevEnvironmentBadge } from '@/components/dev-environment-badge';
 import { MenuActionItem } from '@/components/menu-action-item';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -32,7 +32,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { authClient } from '@/features/auth/client';
+import { signOut } from '@/features/auth/sign-out';
 import { notificationDestinationsQueryOptions } from '@/features/notifications/queries';
 import { subscriptionsQueryOptions } from '@/features/subscriptions/queries';
 
@@ -58,15 +58,8 @@ export function AppSidebar() {
     user.image ??
     `https://api.dicebear.com/10.x/initials/svg?seed=${encodeURIComponent(userName)}`;
 
-  const handleSignOut = async () => {
-    const { error } = await authClient.signOut();
-
-    if (error) {
-      toast.error('Couldn’t log out. Try again.');
-      return;
-    }
-
-    window.location.assign('/');
+  const handleSignOut = () => {
+    void signOut();
   };
 
   return (
@@ -78,9 +71,12 @@ export function AppSidebar() {
     >
       <SidebarHeader className="pt-3 pb-1 w-full bg-sidebar">
         <div className="flex w-full items-center justify-between pl-3 pr-1.5">
-          <Link to="/c/$collectionId/dashboard" params={{ collectionId }}>
-            <h1 className="text-lg font-bold">EverySub</h1>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to="/c/$collectionId/dashboard" params={{ collectionId }}>
+              <h1 className="text-lg font-bold">EverySub</h1>
+            </Link>
+            <DevEnvironmentBadge />
+          </div>
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="Account"
