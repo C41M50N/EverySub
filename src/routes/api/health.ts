@@ -1,19 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { db } from '@/lib/db';
+import { handleHealthCheck } from '@/lib/health';
 
+/**
+ * Deployment liveness check for Railway and monitors. Confirms the server is up
+ * and can reach Postgres within a bounded timeout without leaking error or
+ * infrastructure details to callers.
+ */
 export const Route = createFileRoute('/api/health')({
   server: {
     handlers: {
-      GET: async () => {
-        try {
-          const query = { text: 'SELECT 1', query_timeout: 5000 };
-          await db.$client.query(query);
-          return new Response('OK', { headers: { 'Cache-Control': 'no-store' } });
-        } catch {
-          return new Response('Unavailable', { status: 503, headers: { 'Cache-Control': 'no-store' } });
-        }
-      },
+      GET: () => handleHealthCheck({ method: 'GET' }),
+      HEAD: () => handleHealthCheck({ method: 'HEAD' }),
     },
   },
 });

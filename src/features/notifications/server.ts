@@ -12,7 +12,7 @@ import { prepareDelivery } from '@/features/notifications/transports';
 import { checkWebhookUrl, isPublicAddress, maskWebhookUrl } from '@/features/notifications/url-safety';
 import { getUserTimeZone } from '@/features/notifications/user-time-zone';
 import { generateId } from '@/lib/data-utils';
-import { db, type DbTransaction } from '@/lib/db';
+import { db, type DbExecutor } from '@/lib/db';
 import { user } from '@/lib/db/auth-schema';
 import { collectionTable } from '@/lib/db/collection-schema';
 import {
@@ -305,7 +305,7 @@ async function validateWebhookUrl(raw: string, type: 'webhook' | 'discord'): Pro
   return check.url.toString();
 }
 
-async function getOwnedDestination(userId: string, destinationId: string, executor: typeof db | DbTransaction = db) {
+async function getOwnedDestination(userId: string, destinationId: string, executor: DbExecutor = db) {
   const [destination] = await executor
     .select()
     .from(notificationDestinationTable)

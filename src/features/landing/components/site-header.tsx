@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
+import { DevEnvironmentBadge } from '@/components/dev-environment-badge';
 import { Wordmark } from '@/features/landing/components/wordmark';
 import {
   contentColumn,
@@ -56,12 +57,12 @@ export function SiteHeader() {
             contentColumn,
           )}
         >
-          <Link
-            to="/"
-            className={cn('flex shrink-0 rounded-md md:w-55', focusRing)}
-          >
-            <Wordmark />
-          </Link>
+          <div className="flex shrink-0 items-center gap-2 md:w-55">
+            <Link to="/" className={cn('flex rounded-md', focusRing)}>
+              <Wordmark />
+            </Link>
+            <DevEnvironmentBadge />
+          </div>
           {/* Hidden on small screens, where the footer links to the same
               sections. */}
           <ul className="hidden items-center gap-9 text-[15px]/4.5 font-medium md:flex">

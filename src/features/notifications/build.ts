@@ -9,7 +9,7 @@ import {
 import { buildOverviewItems, listDueReminderOccurrences } from '@/features/notifications/schedule';
 import { getOverviewPeriod, isOverviewSendable } from '@/features/notifications/time';
 import { recordDueInvoices } from '@/jobs/due-invoices';
-import { db, type DbTransaction } from '@/lib/db';
+import { db, type DbExecutor, type DbTransaction } from '@/lib/db';
 import { categoryTable } from '@/lib/db/category-schema';
 import { collectionTable } from '@/lib/db/collection-schema';
 import { subscriptionInvoiceTable } from '@/lib/db/invoice-schema';
@@ -46,7 +46,7 @@ async function getCollectionNames(tx: DbTransaction, userId: string, collectionI
 }
 
 /** Releases the reminder occurrences an event was carrying, so a later reminder may include them. */
-export async function releaseReminderClaims(executor: typeof db | DbTransaction, eventId: string) {
+export async function releaseReminderClaims(executor: DbExecutor, eventId: string) {
   await executor.delete(notificationReminderClaimTable).where(eq(notificationReminderClaimTable.eventId, eventId));
 }
 

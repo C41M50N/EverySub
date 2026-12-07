@@ -5,12 +5,10 @@ import { getMyCollection, insertCollection } from '@/features/collections/server
 import { getReminderDestinations } from '@/features/notifications/reminder-setup';
 import { getMyCollectionNotifications } from '@/features/notifications/server';
 import { saveInitialTimeZone } from '@/features/notifications/user-time-zone';
-import { db, type DbTransaction } from '@/lib/db';
+import { db, type DbExecutor, type DbTransaction } from '@/lib/db';
 import { collectionTable } from '@/lib/db/collection-schema';
 import { onboardingTable } from '@/lib/db/onboarding-schema';
 import { subscriptionTable } from '@/lib/db/subscription-schema';
-
-type Executor = typeof db | DbTransaction;
 
 export type ReminderInvitation = {
   /** The collection whose first save triggered the invitation, or null if it was deleted since. */
@@ -29,7 +27,7 @@ export type OnboardingStatus = {
  * have subscriptions predate onboarding, so they start out complete and are
  * never offered the reminder invitation.
  */
-async function getOrCreateOnboarding(executor: Executor, userId: string) {
+async function getOrCreateOnboarding(executor: DbExecutor, userId: string) {
   const findOnboarding = () =>
     executor.select().from(onboardingTable).where(eq(onboardingTable.userId, userId)).limit(1);
 

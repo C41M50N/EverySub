@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -13,7 +12,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
-import { authClient } from '@/features/auth/client';
+import { signOut } from '@/features/auth/sign-out';
 import { getBrowserTimeZone } from '@/features/notifications/time';
 import { useSetUpAccount } from '@/features/onboarding/mutations';
 
@@ -58,15 +57,8 @@ export function AccountSetup() {
     }
   }, [run]);
 
-  async function handleSignOut() {
-    const { error } = await authClient.signOut();
-
-    if (error) {
-      toast.error('Couldn’t log out. Try again.');
-      return;
-    }
-
-    window.location.assign('/');
+  function handleSignOut() {
+    void signOut();
   }
 
   return (

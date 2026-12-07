@@ -64,23 +64,25 @@ Portless may ask for your system password because the HTTPS proxy uses port 443.
 
 ## Scripts
 
-| Command                    | Purpose                                    |
-| -------------------------- | ------------------------------------------ |
-| `bun run dev`              | Start the local HTTPS app                  |
-| `bun run build`            | Build the production app                   |
-| `bun run start`            | Serve the production build                 |
-| `bun run test`             | Run all tests (see Tests below)            |
-| `bun run test:unit`        | Run unit tests only                        |
-| `bun run test:db`          | Run database tests against local Postgres  |
-| `bun run lint`             | Run Oxlint                                 |
-| `bun run fmt:check`        | Check formatting with Oxfmt                |
-| `bun run db:migrate`       | Apply existing Drizzle migrations          |
-| `bun run db:push`          | Push the current schema during development |
-| `bun run db:studio`        | Open Drizzle Studio                        |
-| `bun run jobs:run`         | Record due invoices and send notifications |
-| `bun run invoices:process` | Record due invoice snapshots only          |
-| `bun run email:dev`        | Preview notification emails                |
-| `bun run import:eval`      | Run the smart import evaluation script     |
+| Command                    | Purpose                                        |
+| -------------------------- | ---------------------------------------------- |
+| `bun run dev`              | Start the local HTTPS app                      |
+| `bun run build`            | Build the production app                       |
+| `bun run start`            | Serve the production build                     |
+| `bun run start:local`      | Serve the production build locally over HTTPS  |
+| `bun run test`             | Run all tests (see Tests below)                |
+| `bun run test:unit`        | Run unit tests only                            |
+| `bun run test:db`          | Run database tests against local Postgres      |
+| `bun run lint`             | Run Oxlint                                     |
+| `bun run fmt:check`        | Check formatting with Oxfmt                    |
+| `bun run db:check`         | Verify Drizzle migration snapshots and journal |
+| `bun run db:migrate`       | Apply existing Drizzle migrations              |
+| `bun run db:push`          | Push the current schema during development     |
+| `bun run db:studio`        | Open Drizzle Studio                            |
+| `bun run jobs:run`         | Record due invoices and send notifications     |
+| `bun run invoices:process` | Record due invoice snapshots only              |
+| `bun run email:dev`        | Preview notification emails                    |
+| `bun run import:eval`      | Run the smart import evaluation script         |
 
 `db:generate` exists for authoring migrations, but should only be run when explicitly requested by the project owner.
 

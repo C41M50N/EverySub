@@ -28,7 +28,7 @@ import {
   USAGE_WINDOW_MS,
 } from '@/features/imports/usage';
 import { toDateKey } from '@/features/invoices/domain';
-import { db, type DbTransaction } from '@/lib/db';
+import { db, type DbExecutor } from '@/lib/db';
 import { aiUsageTable, type AiUsageStatus, type SmartImportUsageMetadata } from '@/lib/db/ai-usage-schema';
 import { UserFacingError } from '@/lib/errors';
 
@@ -53,7 +53,7 @@ function areUsageLimitsEnforced(): boolean {
   return !import.meta.env.DEV;
 }
 
-async function listRecentSmartImportRuns(executor: typeof db | DbTransaction, userId: string, now: Date) {
+async function listRecentSmartImportRuns(executor: DbExecutor, userId: string, now: Date) {
   return executor
     .select({ status: aiUsageTable.status, createdAt: aiUsageTable.createdAt })
     .from(aiUsageTable)

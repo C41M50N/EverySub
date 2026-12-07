@@ -8,7 +8,7 @@ import * as authSchema from '@/lib/db/auth-schema';
 
 export const auth = betterAuth({
   secret: ENV.BETTER_AUTH_SECRET,
-  baseUrl: ENV.BETTER_AUTH_URL,
+  baseURL: ENV.BETTER_AUTH_URL,
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: authSchema,

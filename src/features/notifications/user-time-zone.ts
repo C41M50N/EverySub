@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
 
 import { FALLBACK_TIME_ZONE, normalizeTimeZone, toLocalDateKey } from '@/features/notifications/time';
-import { db, type DbTransaction } from '@/lib/db';
+import { db, type DbExecutor } from '@/lib/db';
 import { notificationSettingsTable } from '@/lib/db/notification-schema';
 
 /** The user's chosen time zone, or UTC until they choose one. */
-export async function getUserTimeZone(userId: string, executor: typeof db | DbTransaction = db): Promise<string> {
+export async function getUserTimeZone(userId: string, executor: DbExecutor = db): Promise<string> {
   const [settings] = await executor
     .select({ timeZone: notificationSettingsTable.timeZone })
     .from(notificationSettingsTable)
@@ -19,7 +19,7 @@ export async function getUserTimeZone(userId: string, executor: typeof db | DbTr
 export async function getUserLocalDate(
   userId: string,
   now: Date = new Date(),
-  executor: typeof db | DbTransaction = db,
+  executor: DbExecutor = db,
 ): Promise<string> {
   return toLocalDateKey(now, await getUserTimeZone(userId, executor));
 }
@@ -32,7 +32,7 @@ export async function getUserLocalDate(
 export async function saveInitialTimeZone(
   userId: string,
   timeZone: string | undefined,
-  executor: typeof db | DbTransaction = db,
+  executor: DbExecutor = db,
 ): Promise<void> {
   const normalized = timeZone ? normalizeTimeZone(timeZone) : null;
 
