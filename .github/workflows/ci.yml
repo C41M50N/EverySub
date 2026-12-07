@@ -67,7 +67,9 @@ jobs:
   # Production runs `bun run db:migrate` right before each deploy, so this job
   # is the last chance to catch a migration problem before it reaches users.
   migrations:
-    if: github.event_name != 'pull_request'
+    # Run on every pull request (including forks) as well as main and manual
+    # dispatches, so PRs cannot bypass migration safety checks.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -90,7 +92,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history, to diff migrations against main.
+          # Full history, to diff migrations against the base branch.
           fetch-depth: 0
 
       - name: Setup
@@ -105,11 +107,12 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         env:
           BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          # On main, everything before this push is applied. On any other
-          # branch, the change started at its merge-base, and production will
-          # have applied main's tip before this branch merges.
+          # On main, everything before this push is applied. On a pull request
+          # or branch, the change started at its merge-base, and production will
+          # have applied the target branch's tip before this merges.
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
               base="$BEFORE_SHA"
@@ -126,6 +129,13 @@ jobs:
               base="$(git rev-parse HEAD)"
             fi
             applied="$base"
+          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            applied="$(git rev-parse "origin/${PR_BASE_REF}")"
+            if git rev-parse --verify -q HEAD^2 >/dev/null; then
+              base="$(git merge-base HEAD^1 HEAD^2)"
+            else
+              base="$(git merge-base "$applied" HEAD)"
+            fi
           else
             base="$(git merge-base origin/main HEAD)"
             applied="$(git rev-parse origin/main)"

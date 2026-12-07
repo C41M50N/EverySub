@@ -6,6 +6,25 @@
 
 export type JournalEntry = { tag: string; when: number };
 
+export function parseJournalEntries(json: string): JournalEntry[] {
+  const parsed: unknown = JSON.parse(json);
+  if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { entries?: unknown }).entries)) {
+    throw new Error(`${JOURNAL_PATH} must contain an entries array.`);
+  }
+
+  return (parsed as { entries: unknown[] }).entries.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      return { tag: '', when: Number.NaN };
+    }
+
+    const record = entry as { tag?: unknown; when?: unknown };
+    return {
+      tag: typeof record.tag === 'string' ? record.tag : '',
+      when: typeof record.when === 'number' ? record.when : Number.NaN,
+    };
+  });
+}
+
 export type Finding = {
   severity: 'error' | 'warning';
   file: string;
@@ -43,6 +62,32 @@ export function checkJournal(
   sqlFileTags: string[],
 ): Finding[] {
   const findings: Finding[] = [];
+
+  for (const [index, entry] of head.entries()) {
+    if (typeof entry.tag !== 'string' || entry.tag.trim().length === 0) {
+      findings.push({
+        severity: 'error',
+        file: JOURNAL_PATH,
+        title: 'Invalid journal entry',
+        message: `Journal entry at index ${index} is missing a valid tag.`,
+      });
+    }
+
+    if (typeof entry.when !== 'number' || !Number.isFinite(entry.when)) {
+      const label = typeof entry.tag === 'string' && entry.tag.trim().length > 0 ? entry.tag : `index ${index}`;
+      findings.push({
+        severity: 'error',
+        file: JOURNAL_PATH,
+        title: 'Invalid journal entry',
+        message: `Journal entry ${label} is missing a finite numeric "when" timestamp. Drizzle skips entries without one against an existing database.`,
+      });
+    }
+  }
+
+  if (findings.length > 0) {
+    return findings;
+  }
+
   const journalTags = new Set(head.map((entry) => entry.tag));
 
   // A journal entry without a file needs no check here: migrating fails on it.

@@ -13,7 +13,13 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 
-import { checkJournal, findRiskyStatements, type Finding, type JournalEntry } from './migration-checks';
+import {
+  checkJournal,
+  findRiskyStatements,
+  parseJournalEntries,
+  type Finding,
+  type JournalEntry,
+} from './migration-checks';
 
 const [base, applied] = process.argv.slice(2);
 if (!base || !applied) {
@@ -25,18 +31,13 @@ function git(...args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8' });
 }
 
-function parseJournal(json: string): JournalEntry[] {
-  const journal = JSON.parse(json) as { entries: JournalEntry[] };
-  return journal.entries.map(({ tag, when }) => ({ tag, when }));
-}
-
 function journalAt(commit: string): JournalEntry[] {
   try {
     const json = execFileSync('git', ['show', `${commit}:drizzle/meta/_journal.json`], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    return parseJournal(json);
+    return parseJournalEntries(json);
   } catch {
     // The commit predates the journal.
     return [];
@@ -57,7 +58,7 @@ const appliedTags = new Set(appliedJournal.map((entry) => entry.tag));
 const findings: Finding[] = checkJournal(
   journalAt(base),
   appliedJournal,
-  parseJournal(readFileSync('drizzle/meta/_journal.json', 'utf8')),
+  parseJournalEntries(readFileSync('drizzle/meta/_journal.json', 'utf8')),
   readdirSync('drizzle')
     .filter((name) => name.endsWith('.sql'))
     .map((name) => name.slice(0, -'.sql'.length)),

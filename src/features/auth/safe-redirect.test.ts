@@ -16,6 +16,9 @@ describe('getSafeRedirect', () => {
     'https://evil.example/phish',
     '//evil.example/phish',
     '/\\evil.example/phish',
+    '/.//evil.example/phish',
+    '/safe/..//evil.example/phish',
+    '/%2e//evil.example/phish',
     'javascript:alert(1)',
   ])('falls back to the default route for unsafe redirect %j', (candidate) => {
     expect(getSafeRedirect(candidate)).toBe(FALLBACK_REDIRECT);

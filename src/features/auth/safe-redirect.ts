@@ -14,7 +14,7 @@ export function getSafeRedirect(redirectTo?: string): string {
   try {
     const url = new URL(redirectTo, PLACEHOLDER_ORIGIN);
 
-    if (url.origin !== PLACEHOLDER_ORIGIN) {
+    if (url.origin !== PLACEHOLDER_ORIGIN || !url.pathname.startsWith('/') || url.pathname.startsWith('//')) {
       return FALLBACK_REDIRECT;
     }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkJournal, findRiskyStatements, type JournalEntry } from './migration-checks';
+import { checkJournal, findRiskyStatements, parseJournalEntries, type JournalEntry } from './migration-checks';
 
 const applied: JournalEntry[] = [
   { tag: '0000_init', when: 1000 },
@@ -49,6 +49,24 @@ describe('checkJournal', () => {
     const findings = checkJournal(applied, applied, applied, [...tags(applied), '0002_orphan']);
 
     expect(findings).toMatchObject([{ title: 'Migration not in journal', file: 'drizzle/0002_orphan.sql' }]);
+  });
+
+  it('fails when a journal entry is missing a finite numeric timestamp', () => {
+    const parsed = parseJournalEntries(
+      JSON.stringify({
+        entries: [...applied, { tag: '0002_missing_when' }],
+      }),
+    );
+
+    const findings = checkJournal(applied, applied, parsed, [...tags(applied), '0002_missing_when']);
+
+    expect(findings).toMatchObject([
+      {
+        severity: 'error',
+        file: 'drizzle/meta/_journal.json',
+        title: 'Invalid journal entry',
+      },
+    ]);
   });
 });
 
