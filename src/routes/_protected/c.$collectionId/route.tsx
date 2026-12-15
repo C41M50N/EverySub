@@ -15,8 +15,6 @@ export const Route = createFileRoute('/_protected/c/$collectionId')({
       (candidate) => candidate.id === params.collectionId,
     );
 
-    // The collection id in the URL is stale or not ours: fall back to the
-    // first collection, or to /dashboard when the user has none.
     if (!collection) {
       const [first] = collections;
 
@@ -47,8 +45,6 @@ function CollectionLayout() {
   );
 }
 
-// Destinations that stopped delivering are flagged on every page, since
-// notifications fail silently otherwise.
 function AttentionBanner() {
   return (
     <div className="px-6 pt-6 empty:hidden">

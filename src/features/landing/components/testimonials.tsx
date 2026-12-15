@@ -51,12 +51,11 @@ const QUOTES = [
   },
 ];
 
-/** A 344px card plus the 16px gap after it. */
-const CARD_PITCH = 360;
 const CARD_WIDTH = 344;
+const CARD_GAP = 16;
+const CARD_PITCH = CARD_WIDTH + CARD_GAP;
 /** Matches the `animate-marquee` speed. */
 const PIXELS_PER_SECOND = 30;
-/** The band width the marquee was designed at, and the widest it gets. */
 const FRAME_WIDTH = 1440;
 
 /**
@@ -90,10 +89,6 @@ export function Testimonials() {
         </p>
       </div>
       <div className="flex w-full flex-col items-center gap-6">
-        {/* `--inset` is the space beside the page's content column. The edges
-            fade across it, up to 120px. Under reduced motion this becomes a
-            row you scroll yourself, with the first card lined up with the
-            content column. */}
         <div className="group/marquee w-full overflow-x-clip [--fade:min(120px,var(--inset))] [--inset:max(var(--gutter),(100%_-_1120px)/2)] [mask-image:linear-gradient(90deg,transparent_0,#000_var(--fade),#000_calc(100%-var(--fade)),transparent_100%)] motion-safe:max-w-360 motion-reduce:-my-6 motion-reduce:snap-x motion-reduce:snap-mandatory motion-reduce:scroll-px-(--inset) motion-reduce:overflow-x-auto motion-reduce:px-(--inset) motion-reduce:py-6">
           <div
             data-paused={paused ? '' : undefined}
@@ -128,11 +123,6 @@ export function Testimonials() {
   );
 }
 
-/**
- * One copy of the quotes. The marquee renders two in a row so the loop is
- * seamless; the duplicate is hidden from assistive tech and from focus, and
- * isn't rendered at all under reduced motion.
- */
 function QuoteSet({ duplicate = false }: { duplicate?: boolean }) {
   return (
     <ul

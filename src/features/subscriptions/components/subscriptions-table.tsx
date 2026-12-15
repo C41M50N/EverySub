@@ -71,7 +71,6 @@ export function useSubscriptionsTable({
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
-  // A successful move clears the whole selection, matching bulk moves.
   const handleRowMove = useCallback(
     (subscription: SubscriptionRecord, target: CollectionRecord) =>
       onMove([subscription], target, { onSuccess: () => setRowSelection({}) }),

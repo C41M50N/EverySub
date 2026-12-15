@@ -51,7 +51,6 @@ describe('evaluateSmartImportUsage', () => {
   });
 
   it('uses the run that keeps the count at the limit when over it', () => {
-    // Six successes: the limit clears when the second oldest leaves the window.
     expect(evaluateSmartImportUsage(runs('succeeded', [22, 20, 10, 8, 4, 1]), now)).toEqual({
       status: 'success_limit',
       availableAt: new Date(now.getTime() + 4 * HOUR),

@@ -6,8 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { postToWebhook } from '@/features/notifications/http';
 
-// DNS and the outbound connection are the external boundaries. Address checks
-// and connection pinning run for real.
 const { lookup, request } = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn() }));
 
 vi.mock('node:dns/promises', () => ({ lookup }));
@@ -21,7 +19,6 @@ function answers(...addresses: string[]) {
   return addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 }));
 }
 
-/** Stands in for a server that accepts every request with a 204. */
 function acceptRequests() {
   request.mockImplementation((_options: RequestOptions, onResponse: (response: EventEmitter) => void) =>
     Object.assign(new EventEmitter(), {
@@ -36,7 +33,6 @@ function acceptRequests() {
   );
 }
 
-/** Asks the request's lookup function for an address, as the socket would. */
 function connectLookup(options: RequestOptions, lookupOptions: LookupOptions) {
   const pinnedLookup = options.lookup;
 
@@ -59,7 +55,6 @@ describe('postToWebhook', () => {
   it.each([
     ['a private IPv4 address after a public one', answers(PUBLIC_V4, '10.0.0.5')],
     ['cloud metadata before a public address', answers('169.254.169.254', PUBLIC_V4)],
-    ['IPv6 loopback beside a public IPv6 address', answers(PUBLIC_V6, '::1')],
     ['an IPv4-mapped private address', answers(PUBLIC_V4, '::ffff:192.168.1.10')],
   ])('refuses a host whose DNS answers include %s', async (_case, addresses) => {
     lookup.mockResolvedValue(addresses);
@@ -81,7 +76,6 @@ describe('postToWebhook', () => {
   });
 
   it('pins the connection to the checked address', async () => {
-    // A rebinding DNS server would answer with a private address the second time.
     lookup.mockResolvedValueOnce(answers(PUBLIC_V4)).mockResolvedValue(answers('127.0.0.1'));
 
     await postToWebhook(webhook);

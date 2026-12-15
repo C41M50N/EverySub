@@ -1,9 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Browser tests drive the production build against the Postgres in
-// compose.yaml. Each test signs in with a session row and cookie that the
-// fixtures in e2e/fixtures.ts create. See docs/testing.md.
-
 /** Matches BETTER_AUTH_URL in .env.test and the port `srvx serve` listens on. */
 const BASE_URL = 'http://localhost:3000';
 

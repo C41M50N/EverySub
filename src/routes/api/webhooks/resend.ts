@@ -4,7 +4,6 @@ import { getResendWebhookSecret } from '@/features/notifications/resend';
 import { handleResendEvent } from '@/features/notifications/resend-events';
 import { verifySignature } from '@/features/notifications/signing';
 
-/** Resend delivery events are small; anything larger isn't one. */
 const MAX_BODY_BYTES = 256 * 1024;
 
 async function handleResendWebhook(request: Request): Promise<Response> {

@@ -18,20 +18,16 @@ export const reviewGroupLabels: Record<ReviewGroup, string> = {
 
 export type ReviewRow = ImportCandidate & {
   id: string;
-  /** Sort position within the row's group. A row moved into a group goes last. */
   order: number;
 };
 
 export type ReviewState = {
   rows: ReviewRow[];
   selectedIds: ReadonlySet<string>;
-  /** Category names that don't exist in the target collection yet. */
   pendingCategories: string[];
-  /** Whether the user has edited a row or changed the selection. */
   touched: boolean;
 };
 
-/** The target collection's subscriptions and category names. */
 export type ReviewContext = {
   subscriptions: { name: string; iconRef: string }[];
   categories: string[];
@@ -50,10 +46,6 @@ export function buildDuplicateIndex(subscriptions: ReviewContext['subscriptions'
   };
 }
 
-/**
- * A row likely duplicates a subscription already in the collection, active or
- * inactive, when the names match case-insensitively or the icons match.
- */
 export function isLikelyDuplicate(draft: Pick<SubscriptionDraft, 'name' | 'iconRef'>, index: DuplicateIndex): boolean {
   const name = toMatchKey(draft.name);
   const iconRef = toMatchKey(draft.iconRef);
@@ -65,7 +57,6 @@ export function isSelectable(row: Pick<ReviewRow, 'group'>): boolean {
   return row.group !== 'needs_fixes';
 }
 
-/** Whether a category name is new to the target collection. */
 export function isNewCategory(category: string | null, existingCategories: string[]): boolean {
   if (category === null) {
     return false;
@@ -96,11 +87,6 @@ function toReviewRow(candidate: ImportCandidate, index: number): ReviewRow {
     : { ...base, group: 'needs_fixes', error: validation.error };
 }
 
-/**
- * Builds the review step. Ready rows start selected, other rows start cleared,
- * and likely duplicates start cleared in every group. A row whose values don't
- * validate always lands in Needs fixes, whatever group it was given.
- */
 export function createReviewState(candidates: ImportCandidate[], context: ReviewContext): ReviewState {
   const duplicates = buildDuplicateIndex(context.subscriptions);
   const selectedIds = new Set<string>();
@@ -127,7 +113,6 @@ export function createReviewState(candidates: ImportCandidate[], context: Review
   };
 }
 
-/** Rows split into their groups in display order. Empty groups are left out. */
 export function groupReviewRows(rows: ReviewRow[]): { group: ReviewGroup; rows: ReviewRow[] }[] {
   return REVIEW_GROUPS.map((group) => ({
     group,
@@ -135,7 +120,6 @@ export function groupReviewRows(rows: ReviewRow[]): { group: ReviewGroup; rows: 
   })).filter((section) => section.rows.length > 0);
 }
 
-/** Selects or clears rows. Rows that can't be selected are ignored. */
 export function setRowsSelected(state: ReviewState, rowIds: string[], selected: boolean): ReviewState {
   const selectableIds = new Set(state.rows.filter(isSelectable).map((row) => row.id));
   const selectedIds = new Set(state.selectedIds);
@@ -155,10 +139,6 @@ export function setRowsSelected(state: ReviewState, rowIds: string[], selected: 
   return { ...state, selectedIds, touched: true };
 }
 
-/**
- * Applies a saved edit. Saving counts as verifying the row, so it moves to
- * Ready, goes to the end of that group, and becomes selected.
- */
 export function applyRowEdit(
   state: ReviewState,
   rowId: string,
@@ -189,7 +169,6 @@ export function applyRowEdit(
   };
 }
 
-/** Adds a category created while editing a row so every row can use it. */
 export function addPendingCategory(state: ReviewState, name: string, existingCategories: string[]): ReviewState {
   return {
     ...state,
@@ -197,7 +176,6 @@ export function addPendingCategory(state: ReviewState, name: string, existingCat
   };
 }
 
-/** The validated items to import, in display order. */
 export function getSelectedItems(state: ReviewState): ImportSubscriptionItem[] {
   return groupReviewRows(state.rows)
     .flatMap((section) => section.rows)
@@ -209,10 +187,6 @@ export function getSelectedItems(state: ReviewState): ImportSubscriptionItem[] {
     });
 }
 
-/**
- * The selection count and the monthly spend it adds. Inactive rows are
- * counted but add nothing to spend.
- */
 export function summarizeSelection(items: ImportSubscriptionItem[]): { count: number; monthlyCents: number } {
   const monthlyCents = items
     .filter((item) => item.status === 'active')
@@ -237,7 +211,6 @@ function pluralize(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-/** The success toast, e.g. "Imported 13 subscriptions · 2 new categories". */
 export function formatImportResult(result: { subscriptionsImported: number; categoriesCreated: number }): string {
   const imported = `Imported ${pluralize(result.subscriptionsImported, 'subscription', 'subscriptions')}`;
 

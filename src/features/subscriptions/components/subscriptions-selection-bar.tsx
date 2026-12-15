@@ -29,12 +29,6 @@ type SubscriptionsSelectionBarProps = {
   onBulkDelete: () => void;
 };
 
-/**
- * Bulk actions for the selected rows, revealed beneath the table toolbar.
- *
- * The bar collapses instead of unmounting so it can ease in and out, which
- * softens the table shifting down to make room for it.
- */
 export function SubscriptionsSelectionBar({
   selectedCount,
   visibleCount,

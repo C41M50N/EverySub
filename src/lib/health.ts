@@ -32,14 +32,9 @@ function defaultLogError(message: string, details: ErrorDiagnosticSummary) {
   console.error(message, details);
 }
 
-/**
- * Probes Postgres within a hard timeout.
- *
- * `query_timeout` cancels a stalled query after connection checkout (which lets
- * `pg-pool` destroy the timed-out client). The outer timer also bounds
- * `pool.connect()`, which defaults to no timeout when the database is
- * unreachable or the pool is saturated.
- */
+// `query_timeout` cancels a stalled query after checkout (letting pg-pool
+// destroy the client), while the outer timer bounds `pool.connect()`, which
+// has no default timeout when the DB is unreachable or the pool is full.
 async function pingDatabase(client: HealthQueryClient, timeoutMs: number): Promise<void> {
   const query: HealthQueryConfig = { text: 'SELECT 1', query_timeout: timeoutMs };
   const queryPromise = Promise.resolve().then(() => client.query(query));

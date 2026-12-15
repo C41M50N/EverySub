@@ -6,11 +6,6 @@ const SIGN_OUT_TIMEOUT_MS = 10_000;
 
 let inFlightSignOut: Promise<boolean> | null = null;
 
-/**
- * Ends the Better Auth session within a bounded timeout and replaces the
- * current history entry with `/` so no in-memory query cache or protected
- * history entry lingers after sign-out.
- */
 export function signOut(): Promise<boolean> {
   if (inFlightSignOut) {
     return inFlightSignOut;
@@ -19,7 +14,6 @@ export function signOut(): Promise<boolean> {
   inFlightSignOut = (async () => {
     try {
       const { error } = await authClient.signOut({
-        // Unlike a connect-only timeout, AbortSignal.timeout covers reading the response too.
         fetchOptions: { signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) },
       });
 
@@ -43,6 +37,7 @@ export function signOut(): Promise<boolean> {
       },
       { once: true },
     );
+    // Full navigation clears in-memory query caches and replaces the protected history entry.
     window.location.replace('/');
     return true;
   })().finally(() => {

@@ -12,9 +12,7 @@ import { cn } from '@/lib/utils';
 
 export type ReminderSetupProgress = {
   schedule: { timeZone: string; reminderLeadDays: number } | null;
-  /** Destinations that can deliver, whether or not anything routes to them. */
   deliverableDestinations: { name: string }[];
-  /** Deliverable destinations receiving the collection's renewal reminders. */
   reminderDestinations: { name: string }[];
 };
 
@@ -24,12 +22,6 @@ type ReminderSetupGuideProps = {
   progress: ReminderSetupProgress;
 };
 
-/**
- * Walks through reminder setup across the existing settings pages: account
- * notification settings for the schedule and a destination, then the
- * collection's settings to route its reminders. The same checklist shows on
- * both, so a ready destination alone never reads as finished.
- */
 export function ReminderSetupGuide({
   step,
   collection,

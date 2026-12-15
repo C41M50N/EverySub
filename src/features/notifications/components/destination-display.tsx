@@ -63,7 +63,6 @@ const HEALTH_BADGES: Record<
   needs_attention: { label: 'Needs attention', variant: 'destructive' },
 };
 
-/** The destination's state in words, so it never depends on color alone. */
 export function DestinationHealthBadge({
   health,
 }: {

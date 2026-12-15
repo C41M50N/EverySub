@@ -66,7 +66,6 @@ function categoryNames(collectionId: string) {
     .then((rows) => rows.map((row) => row.name));
 }
 
-/** Resolves to the error a promise rejects with, so its class can be checked along with its message. */
 function rejectionOf(promise: Promise<unknown>) {
   return promise.then(
     () => {
@@ -113,13 +112,11 @@ it('deletes a collection with everything in it and nothing outside it', async ()
   expect(await categoryNames(alice.collectionId)).toHaveLength(7);
   expect(await db.select().from(subscriptionInvoiceTable)).toEqual([]);
 
-  // The destination is account-wide and keeps its route for the other collection.
   expect(await db.select().from(notificationDestinationTable)).toHaveLength(1);
   expect(await db.select().from(notificationRouteTable)).toMatchObject([
     { collectionId: alice.collectionId, kind: 'monthly_overview' },
   ]);
 
-  // Onboarding stays complete; its invitation just loses the collection.
   const [onboarding] = await db.select().from(onboardingTable).where(eq(onboardingTable.userId, userId));
   expect(onboarding).toMatchObject({ collectionId: null, reminderInvitation: 'pending' });
   expect(onboarding.firstSubscriptionSavedAt).toBeInstanceOf(Date);
@@ -154,11 +151,16 @@ it('keeps collection names unique per account, ignoring case', async () => {
   const bob = await seedAccount();
   const work = await createMyCollection({ userId: alice.userId, name: 'Work' });
 
-  // Another account's names don't count.
   await createMyCollection({ userId: bob.userId, name: 'work' });
 
-  await expect(createMyCollection({ userId: alice.userId, name: 'personal' })).rejects.toThrow();
-  await expect(renameMyCollection({ userId: alice.userId, collectionId: work.id, name: 'PERSONAL' })).rejects.toThrow();
+  const duplicateCreate = await rejectionOf(createMyCollection({ userId: alice.userId, name: 'personal' }));
+  const duplicateRename = await rejectionOf(
+    renameMyCollection({ userId: alice.userId, collectionId: work.id, name: 'PERSONAL' }),
+  );
+  for (const error of [duplicateCreate, duplicateRename]) {
+    expect(error).toBeInstanceOf(UserFacingError);
+    expect(error).toHaveProperty('message', DUPLICATE_NAME_MESSAGE);
+  }
   await expect(renameMyCollection({ userId: bob.userId, collectionId: work.id, name: 'Mine' })).rejects.toThrow(
     'Collection not found',
   );
@@ -167,32 +169,21 @@ it('keeps collection names unique per account, ignoring case', async () => {
   expect(await collectionNames(bob.userId)).toEqual(['Personal', 'work']);
 });
 
-it('tells the user when a collection name is already taken', async () => {
-  const alice = await seedAccount();
-  const work = await createMyCollection({ userId: alice.userId, name: 'Work' });
-
-  const created = await rejectionOf(createMyCollection({ userId: alice.userId, name: 'personal' }));
-  const renamed = await rejectionOf(
-    renameMyCollection({ userId: alice.userId, collectionId: work.id, name: 'PERSONAL' }),
-  );
-
-  for (const error of [created, renamed]) {
-    expect(error).toBeInstanceOf(UserFacingError);
-    expect(error).toHaveProperty('message', DUPLICATE_NAME_MESSAGE);
-  }
-});
-
 it('duplicates a collection’s own categories and subscriptions into a new copy', async () => {
   const alice = await seedAccount();
   const bob = await seedAccount();
   const { userId, collectionId } = alice;
   const gaming = await createMyCategory({ userId, collectionId, name: 'Gaming' });
-  // The copy takes the source's categories, not the starter set.
   await db.delete(categoryTable).where(eq(categoryTable.id, await categoryId(collectionId, 'Health')));
 
   await addSubscription({ ...alice, name: 'Steam', categoryId: gaming.id });
   await addSubscription({ ...alice, name: 'Xbox', categoryId: gaming.id, notificationsIncluded: false });
-  await addSubscription({ ...alice, name: 'Notes', categoryId: null });
+  const deactivatedAt = new Date('2026-09-30T12:00:00.000Z');
+  const notes = await addSubscription({ ...alice, name: 'Notes', categoryId: null });
+  await db
+    .update(subscriptionTable)
+    .set({ status: 'inactive', deactivatedAt })
+    .where(eq(subscriptionTable.id, notes.id));
   await addSubscription({ ...bob, name: 'Hulu', categoryId: await categoryId(bob.collectionId, 'Entertainment') });
   const originalRows = await db
     .select()
@@ -222,7 +213,7 @@ it('duplicates a collection’s own categories and subscriptions into a new copy
       .where(eq(subscriptionTable.collectionId, copy.id))
       .orderBy(asc(subscriptionTable.name)),
   ).toMatchObject([
-    { name: 'Notes', userId, categoryId: null },
+    { name: 'Notes', userId, categoryId: null, status: 'inactive', deactivatedAt },
     { name: 'Steam', userId, categoryId: copyGaming, notificationsIncluded: true },
     { name: 'Xbox', userId, categoryId: copyGaming, notificationsIncluded: false },
   ]);
@@ -230,18 +221,5 @@ it('duplicates a collection’s own categories and subscriptions into a new copy
     originalRows,
   );
 
-  // A second copy can't take the first copy's name.
   expect((await duplicateMyCollection({ userId, collectionId })).name).toBe('Personal (copy 2)');
-});
-
-it('duplicates an inactive subscription with the time it was deactivated', async () => {
-  const alice = await seedAccount();
-  const deactivatedAt = new Date('2026-09-30T12:00:00.000Z');
-  const gym = await addSubscription({ ...alice, name: 'Gym' });
-  await db.update(subscriptionTable).set({ status: 'inactive', deactivatedAt }).where(eq(subscriptionTable.id, gym.id));
-
-  const copy = await duplicateMyCollection({ userId: alice.userId, collectionId: alice.collectionId });
-
-  const [copied] = await db.select().from(subscriptionTable).where(eq(subscriptionTable.collectionId, copy.id));
-  expect(copied).toMatchObject({ status: 'inactive', deactivatedAt });
 });

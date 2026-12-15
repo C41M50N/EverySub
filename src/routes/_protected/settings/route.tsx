@@ -14,8 +14,6 @@ export const Route = createFileRoute('/_protected/settings')({
   component: SettingsLayout,
 });
 
-// Account settings aren't tied to a collection, so they sit outside the
-// collection sidebar with a way back to wherever the user came from.
 function SettingsLayout() {
   const router = useRouter();
   const canGoBack = useCanGoBack();

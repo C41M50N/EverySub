@@ -1,13 +1,9 @@
-/**
- * Runs the real smart import agent on local files and prints the grouped
- * review rows and the run's cost. Keep real statements in `fixtures/private/`,
- * which is gitignored.
- *
- * Usage:
- *   bun run import:eval                                  # every file in fixtures/private/
- *   bun run import:eval fixtures/synthetic-statement.pdf
- *   bun run import:eval --categories "Streaming,Software" statement.pdf
- */
+// Keep real statements in `fixtures/private/` (gitignored).
+//
+// Usage:
+//   bun run import:eval                                  # every file in fixtures/private/
+//   bun run import:eval fixtures/synthetic-statement.pdf
+//   bun run import:eval --categories "Streaming,Software" statement.pdf
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 

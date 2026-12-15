@@ -45,7 +45,6 @@ async function getCollectionNames(tx: DbTransaction, userId: string, collectionI
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-/** Releases the reminder occurrences an event was carrying, so a later reminder may include them. */
 export async function releaseReminderClaims(executor: DbExecutor, eventId: string) {
   await executor.delete(notificationReminderClaimTable).where(eq(notificationReminderClaimTable.eventId, eventId));
 }
@@ -229,11 +228,7 @@ async function buildOverview(
   };
 }
 
-/**
- * Builds an event's content from the current settings, routes, inclusion
- * choices, and schedules. Runs before every attempt so nothing that became
- * ineligible since the last attempt is sent.
- */
+/** Rebuilt before every attempt so anything that became ineligible since the last attempt isn't sent. */
 export async function buildEventContent(event: BuildableEvent, now: Date): Promise<BuildResult> {
   const [settings] = await db
     .select()

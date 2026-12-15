@@ -78,7 +78,6 @@ const FREQUENCY_OPTIONS: SubscriptionCostFrequency[] = [
   'biennially',
 ];
 
-/** Values a form opens with. Any of them may be missing or invalid. */
 export type SubscriptionFormPrefill = {
   name: string;
   iconRef: string;
@@ -88,7 +87,6 @@ export type SubscriptionFormPrefill = {
   nextInvoiceDate: string | null;
 };
 
-/** A new subscription's starting values, with some already chosen. */
 export function newSubscriptionPrefill(
   values: Partial<SubscriptionFormPrefill>,
 ): SubscriptionFormPrefill {
@@ -112,17 +110,10 @@ export type SubscriptionFormValues = {
   nextInvoiceDate: string;
 };
 
-/**
- * Edits a subscription that isn't saved yet, such as an import row. Saving
- * validates with the usual rules and hands the values back without writing to
- * the database. New categories stay local too.
- */
 export type SubscriptionFormReviewMode = {
   prefill: SubscriptionFormPrefill;
   status: SubscriptionStatus;
-  /** Adds a category and returns the option ID to select, or why it can't. */
   onCreateCategory: (name: string) => { id: string } | { error: string };
-  /** Returns validation issues to keep the form open, or null once saved. */
   onSave: (values: SubscriptionFormValues) => ValidationIssues | null;
 };
 
@@ -136,13 +127,10 @@ type SubscriptionFormDialogProps = {
   collectionId: string;
   subscription?: SubscriptionRecord | null;
   review?: SubscriptionFormReviewMode;
-  /** Starting values for a new subscription, such as a service picked from a list. */
   prefill?: SubscriptionFormPrefill;
   categories: CategoryOption[];
   onCreated?: () => void;
-  /** Where focus goes when the dialog closes. Defaults to the trigger. */
   finalFocus?: React.ComponentProps<typeof DialogContent>['finalFocus'];
-  /** Called once opening or closing, including its animation, finishes. */
   onOpenChangeComplete?: (open: boolean) => void;
 };
 
@@ -305,7 +293,6 @@ function SubscriptionForm({
       nextErrors.categoryId = 'Category is required';
     }
 
-    // The null check also narrows costAmount to a number for the parses below.
     if (costAmount === null || Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;

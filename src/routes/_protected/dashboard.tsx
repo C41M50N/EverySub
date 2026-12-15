@@ -18,6 +18,5 @@ export const Route = createFileRoute('/_protected/dashboard')({
       });
     }
   },
-  // Accounts without a collection get one automatically.
   component: AccountSetup,
 });

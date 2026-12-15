@@ -65,8 +65,6 @@ function AccordionContent({
     >
       <div
         className={cn(
-          // The answer fades in just after the panel starts to open, and out
-          // quickly as it starts to close.
           'h-(--accordion-panel-height) pt-0 pb-4 transition-opacity delay-50 duration-150 ease-reveal group-data-starting-style/accordion-panel:opacity-0 group-data-ending-style/accordion-panel:opacity-0 group-data-ending-style/accordion-panel:delay-0 group-data-ending-style/accordion-panel:duration-100 data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4',
           className,
         )}

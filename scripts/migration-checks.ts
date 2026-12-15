@@ -1,9 +1,3 @@
-/**
- * Checks on drizzle/ migrations that drizzle-kit and a migrate against an empty
- * database don't make. Pure functions, so they can be tested without git; the
- * CI entry point is scripts/check-migrations.ts.
- */
-
 export type JournalEntry = { tag: string; when: number };
 
 export function parseJournalEntries(json: string): JournalEntry[] {
@@ -36,24 +30,13 @@ export type Finding = {
 const JOURNAL_PATH = 'drizzle/meta/_journal.json';
 
 /**
- * Checks the journal against the migration files and against what production
- * has already applied.
+ * Drizzle's migrator reads the newest `when` it has recorded once, then applies
+ * every journal entry with a later `when`. An applied entry must never change,
+ * and every new entry must be later than everything applied, or production
+ * skips it while reporting success.
  *
- * drizzle's migrator reads the newest `when` it has recorded once, then applies
- * every journal entry with a later `when`. So an applied entry must never
- * change, and every new entry must be later than everything applied, or
- * production skips it while reporting success.
- *
- * A migration that's new since `base` can already be applied: a branch stacked
- * on one that was squash-merged still carries that branch's migration. Those
- * are recognized by matching `applied`, and the caller checks their SQL.
- *
- * @param base The journal where this change started (merge-base with main, or
- *   the previous push to main). Its entries are already applied or on their way.
- * @param applied The journal of the newest commit production will have applied
- *   before this one (main's tip, or the previous push to main).
- * @param head The journal being checked.
- * @param sqlFileTags The migration file names in drizzle/, without `.sql`.
+ * A migration new since `base` can already be applied (a branch stacked on one
+ * that was squash-merged). Those match `applied`, and the caller checks their SQL.
  */
 export function checkJournal(
   base: JournalEntry[],
@@ -143,9 +126,7 @@ export function checkJournal(
 type Rule = {
   pattern: RegExp;
   reason: string;
-  /** Only flag statements on tables that already exist, since an empty new table can't hold conflicting rows. */
   existingTablesOnly?: boolean;
-  /** Skip statements matching this, such as a NOT NULL column that has a default. */
   unless?: RegExp;
 };
 
@@ -187,11 +168,6 @@ const TABLE_NAME = String.raw`(?:"?\w+"?\.)?"?(\w+)"?`;
 const CREATED_TABLE = new RegExp(String.raw`\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?${TABLE_NAME}`, 'gi');
 const TARGET_TABLE = new RegExp(String.raw`\b(?:ALTER\s+TABLE|ON)\s+(?:ONLY\s+)?${TABLE_NAME}`, 'i');
 
-/**
- * Finds statements in a new migration that delete data, can fail on data that
- * already exists, or break the app version serving traffic during the deploy.
- * These are warnings: some are intended, but each needs a deliberate look.
- */
 export function findRiskyStatements(file: string, sql: string): Finding[] {
   const createdTables = new Set([...sql.matchAll(CREATED_TABLE)].map((match) => match[1].toLowerCase()));
   const findings: Finding[] = [];

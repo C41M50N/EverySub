@@ -10,9 +10,6 @@ import {
 } from '@/features/notifications/content';
 import { addDaysToDateKey, addMonthsToMonthKey, getSendTime, toMonthKey } from '@/features/notifications/time';
 
-// Fictional subscriptions for destination tests and email previews. None of
-// this comes from a user's data.
-
 const SAMPLE_COLLECTIONS = new Map([
   ['sample-household', 'Household'],
   ['sample-work', 'Work'],
@@ -202,12 +199,10 @@ export function buildSampleOverview(input: {
   });
 }
 
-/** A labeled test reminder dated from the user's current local date. */
 export function buildTestReminder(input: { eventId: string; timeZone: string; localDate: string; leadDays: number }) {
   return buildSampleReminder({ ...input, test: true, itemCount: 3 });
 }
 
-/** A labeled test overview for the month containing `localDate`. */
 export function buildTestOverview(input: { eventId: string; timeZone: string; localDate: string }) {
   return buildSampleOverview({ ...input, test: true, month: toMonthKey(input.localDate) });
 }

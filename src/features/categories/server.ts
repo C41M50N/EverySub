@@ -24,11 +24,7 @@ export async function listMyCategories(userId: string, collectionId: string) {
     .orderBy(asc(categoryTable.name));
 }
 
-/**
- * Ensures a category with this name exists in the collection and returns it.
- * Idempotent by lower(name) so JIT "Add X" is safe when the name (or a
- * case-variant of it) already exists.
- */
+/** Idempotent by `lower(name)`: returns the existing category instead of failing on duplicates. */
 export async function createMyCategory(input: { userId: string; collectionId: string; name: string }) {
   await assertCollectionOwnership(input.userId, input.collectionId);
 
@@ -65,7 +61,6 @@ export async function createMyCategory(input: { userId: string; collectionId: st
 
     return category;
   } catch (error) {
-    // A concurrent insert may have won the race; return the existing row.
     if (isUniqueViolation(error, CATEGORY_NAME_UNIQUE_CONSTRAINT)) {
       const [existingAfterRace] = await findExisting();
 
@@ -78,14 +73,7 @@ export async function createMyCategory(input: { userId: string; collectionId: st
   }
 }
 
-/**
- * Resolves category names to IDs in one collection, creating any that don't
- * exist yet. Runs inside the caller's transaction so created categories roll
- * back with it.
- *
- * `categoryIdByKey` is keyed by `toCategoryNameKey(name)`. `createdCount` is
- * how many categories this call inserted.
- */
+/** `categoryIdByKey` is keyed by `toCategoryNameKey(name)`. */
 export async function findOrCreateCategoriesByName(
   tx: DbTransaction,
   input: { userId: string; collectionId: string; names: Iterable<string> },
@@ -130,8 +118,6 @@ export async function findOrCreateCategoriesByName(
     addToMapping(created);
     createdCount = created.length;
 
-    // A concurrent insert may have won the race for some names; those rows
-    // exist now, so read them back.
     const racedNames = getMissingNames();
 
     if (racedNames.length > 0) {
@@ -146,7 +132,6 @@ export async function findOrCreateCategoriesByName(
   return { categoryIdByKey, createdCount };
 }
 
-/** Throws unless the category exists and belongs to this user's collection. */
 export async function assertCategoryInCollection(
   userId: string,
   collectionId: string,

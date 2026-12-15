@@ -28,8 +28,7 @@ export const notificationDestinationTypeEnum = pgEnum('notification_destination_
 
 export const notificationKindEnum = pgEnum('notification_kind', ['renewal_reminder', 'monthly_overview']);
 
-// Why a destination stopped receiving notifications. `user` is a manual pause;
-// the rest are set by delivery and need the user's attention.
+// `user` is a manual pause; the other reasons are set by delivery and need attention.
 export const notificationPauseReasonEnum = pgEnum('notification_pause_reason', [
   'user',
   'rejected',
@@ -73,7 +72,6 @@ export type NotificationEventStatus = (typeof notificationEventStatusEnum.enumVa
 export type EmailDeliveryStatus = (typeof emailDeliveryStatusEnum.enumValues)[number];
 export type NotificationAttemptOutcome = (typeof notificationAttemptOutcomeEnum.enumValues)[number];
 
-/** A rotated-out signing secret that keeps signing requests until it expires. */
 export type RetiredSigningSecret = { secret: string; expiresAt: string };
 
 // One row per user once they choose a time zone. Users without a row receive
@@ -141,7 +139,6 @@ export const notificationDestinationTable = pgTable(
       .notNull(),
   },
   (table) => [
-    // All destinations for this user
     index('notification_destinations_user_id_idx').on(table.userId),
 
     // Let routes and events prove a referenced destination belongs to this user.
@@ -167,9 +164,7 @@ export const notificationDestinationTable = pgTable(
   ],
 );
 
-// A collection's explicit choice to send one notification kind to one
-// destination. Removing a route deletes the row; re-adding creates a new one,
-// so createdAt is always when the current route was turned on.
+// Routes are hard-deleted on removal and recreated on re-add, so createdAt is always when the current route was turned on.
 export const notificationRouteTable = pgTable(
   'notification_routes',
   {
@@ -190,11 +185,7 @@ export const notificationRouteTable = pgTable(
       table.destinationId,
       table.kind,
     ),
-
-    // All routes that deliver to this destination
     index('notification_routes_destination_id_idx').on(table.destinationId),
-
-    // All routes for this user
     index('notification_routes_user_id_idx').on(table.userId),
 
     foreignKey({
@@ -241,7 +232,6 @@ export const notificationEventTable = pgTable(
     // new identity, so a provider idempotency key never covers stale content.
     requestKey: text('request_key'),
     itemCount: integer('item_count'),
-    // Resend's ID for an accepted email, and what it has reported since.
     providerMessageId: text('provider_message_id'),
     emailStatus: emailDeliveryStatusEnum('email_status'),
     emailStatusAt: timestamp('email_status_at', { withTimezone: true }),
@@ -256,11 +246,7 @@ export const notificationEventTable = pgTable(
   },
   (table) => [
     unique('notification_events_destination_kind_period_unique').on(table.destinationId, table.kind, table.periodKey),
-
-    // Events waiting for an attempt, soonest first
     index('notification_events_status_next_attempt_idx').on(table.status, table.nextAttemptAt),
-
-    // Resend delivery events find their email by provider ID
     uniqueIndex('notification_events_provider_message_id_unique').on(table.providerMessageId),
 
     foreignKey({
@@ -293,14 +279,10 @@ export const notificationReminderClaimTable = pgTable(
       name: 'notification_reminder_claims_pk',
       columns: [table.destinationId, table.subscriptionId, table.invoiceDate],
     }),
-
-    // All occurrences carried by this event
     index('notification_reminder_claims_event_id_idx').on(table.eventId),
   ],
 );
 
-// One row per send attempt, for delivery health and debugging. Messages are
-// sanitized and never include URLs, secrets, or subscription details.
 export const notificationAttemptTable = pgTable(
   'notification_attempts',
   {
@@ -313,15 +295,13 @@ export const notificationAttemptTable = pgTable(
     attemptNumber: integer('attempt_number').notNull(),
     outcome: notificationAttemptOutcomeEnum('outcome').notNull(),
     statusCode: integer('status_code'),
+    // Sanitized: never include URLs, secrets, or subscription details.
     message: text('message'),
     requestKey: text('request_key'),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
-    // All attempts for this event
-    index('notification_attempts_event_id_idx').on(table.eventId),
-  ],
+  (table) => [index('notification_attempts_event_id_idx').on(table.eventId)],
 );
 
 // Resend webhook message IDs already handled, so redelivered events are ignored.

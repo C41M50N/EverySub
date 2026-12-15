@@ -22,12 +22,6 @@ const RENEWALS = [
   { name: 'Notion', date: 'Sun, Oct 11', amount: '$10.00' },
 ];
 
-/**
- * A Claude session answering a question through the EverySub MCP server. The
- * full transcript is always laid out, so the window never changes height;
- * the first time it scrolls into view, the question types itself out and the
- * rest fades in turn.
- */
 export function McpTerminal() {
   const ref = useRef<HTMLDivElement>(null);
   const reveal = useRevealOnce(ref, { threshold: 0.5 });
@@ -127,7 +121,6 @@ export function McpTerminal() {
   );
 }
 
-/** Steps through the timeline once the terminal is revealed. */
 function useTerminalFrame(reveal: RevealState): TerminalFrame {
   const [frame, setFrame] = useState(TERMINAL_START);
 
@@ -137,7 +130,7 @@ function useTerminalFrame(reveal: RevealState): TerminalFrame {
     }
 
     const timers = buildTerminalTimeline().map((step) =>
-      window.setTimeout(() => setFrame(step.frame), step.at),
+      window.setTimeout(() => setFrame(step.frame), step.atMs),
     );
 
     return () => timers.forEach((timer) => window.clearTimeout(timer));

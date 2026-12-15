@@ -1,9 +1,5 @@
-/**
- * Upload rules shared by the dialog and the smart import server function.
- * The client checks them for immediate feedback; the server checks them again.
- */
-
 const MB = 1024 * 1024;
+const MULTIPART_OVERHEAD_BYTES = 1 * MB;
 
 export const EXPORT_FILE_MAX_BYTES = 5 * MB;
 
@@ -11,11 +7,8 @@ export const SMART_IMPORT_MAX_FILES = 5;
 export const SMART_IMPORT_MAX_FILE_BYTES = 10 * MB;
 export const SMART_IMPORT_MAX_PAGES = 20;
 
-/**
- * Largest smart import request body the server reads. Multipart framing and
- * the collection ID fit comfortably in the extra megabyte.
- */
-export const SMART_IMPORT_MAX_REQUEST_BYTES = SMART_IMPORT_MAX_FILES * SMART_IMPORT_MAX_FILE_BYTES + MB;
+export const SMART_IMPORT_MAX_REQUEST_BYTES =
+  SMART_IMPORT_MAX_FILES * SMART_IMPORT_MAX_FILE_BYTES + MULTIPART_OVERHEAD_BYTES;
 
 export type ExportFileFormat = 'json' | 'csv';
 
@@ -52,14 +45,12 @@ function isHeic(file: FileLike): boolean {
   return extension === 'heic' || extension === 'heif' || /^image\/hei[cf]/.test(file.type);
 }
 
-/** The export format of a file, judged by its extension. */
 export function getExportFileFormat(file: FileLike): ExportFileFormat | null {
   const extension = getExtension(file.name);
 
   return extension === 'json' || extension === 'csv' ? extension : null;
 }
 
-/** The media type sent to the model, from the declared type or the extension. */
 export function getSmartImportMediaType(file: FileLike): SmartImportMediaType | null {
   if (smartImportMediaTypes.has(file.type)) {
     return file.type as SmartImportMediaType;
@@ -85,10 +76,7 @@ export type FileSelection<TFile extends FileLike> =
   | { path: 'smart'; files: TFile[] }
   | { path: 'invalid'; message: string };
 
-/**
- * Decides which import path a selection takes. Page counts need the file
- * contents, so they're checked separately with `countPages`.
- */
+/** Validates metadata limits only; callers must still check `SMART_IMPORT_MAX_PAGES` with `countPages`. */
 export function classifyFileSelection<TFile extends FileLike>(files: TFile[]): FileSelection<TFile> {
   if (files.length === 0) {
     return { path: 'invalid', message: 'Choose a file to import.' };
@@ -155,10 +143,6 @@ function startsWith(bytes: Uint8Array, signature: number[], offset = 0): boolean
 
 const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
-/**
- * Detects a smart import file's type from its contents. The server trusts this
- * rather than the declared type or extension.
- */
 export function detectSmartImportMediaType(bytes: Uint8Array): SmartImportMediaType | null {
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
     return 'image/png';

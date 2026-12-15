@@ -26,7 +26,6 @@ test('an EverySub export is reviewed row by row and then lands on the table', as
     buffer: Buffer.from(everySubExport(new Date())),
   });
 
-  // Review: both rows parsed, selected, and ready to import.
   await expect(dialog.getByRole('row', { name: /Figma/ })).toBeVisible();
   await expect(dialog.getByRole('row', { name: /Adobe Creative Cloud/ })).toBeVisible();
   await dialog.getByRole('button', { name: 'Import 2 subscriptions' }).click();

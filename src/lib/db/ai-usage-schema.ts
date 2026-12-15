@@ -45,8 +45,5 @@ export const aiUsageTable = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true }),
     metadata: jsonb('metadata').$type<AiUsageMetadata>().notNull(),
   },
-  (table) => [
-    // Rolling-window usage limit lookups for this user and feature
-    index('ai_usage_user_feature_created_at_idx').on(table.userId, table.feature, table.createdAt),
-  ],
+  (table) => [index('ai_usage_user_feature_created_at_idx').on(table.userId, table.feature, table.createdAt)],
 );

@@ -35,11 +35,6 @@ export function describeErrorSafely(error: unknown): string {
   return `${error.name}${code}`;
 }
 
-/**
- * Extracts bounded diagnostic fields from an error for server logs while
- * scrubbing obvious credentials (tokens, API keys, URL passwords) and dropping
- * nested payloads.
- */
 export function describeErrorForDiagnostics(error: unknown): ErrorDiagnosticSummary {
   if (!(error instanceof Error)) {
     return {

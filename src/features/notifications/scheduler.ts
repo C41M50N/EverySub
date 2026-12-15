@@ -12,7 +12,6 @@ import {
   type NotificationKind,
 } from '@/lib/db/notification-schema';
 
-/** The period of `kind` whose 9 a.m. send is due at `now`, if any. */
 function getDuePeriod(kind: NotificationKind, now: Date, timeZone: string) {
   if (kind === 'renewal_reminder') {
     const slot = getDueReminderSlot(now, timeZone);
@@ -25,15 +24,6 @@ function getDuePeriod(kind: NotificationKind, now: Date, timeZone: string) {
   return period ? { periodKey: period.month, scheduledFor: period.scheduledFor } : null;
 }
 
-/**
- * Creates the notification events that are due at `now`: today's (or, before
- * 9 a.m., yesterday's) grouped reminder and, during local days 1–7, the
- * month's overview, for every active destination with a route.
- *
- * Each event is unique per destination and period, so reruns and concurrent
- * runs never create a second one. Events start empty; their content is built
- * right before each attempt.
- */
 export async function scheduleDueNotifications(options: { now?: Date } = {}): Promise<{ created: number }> {
   const now = options.now ?? new Date();
 
@@ -66,8 +56,6 @@ export async function scheduleDueNotifications(options: { now?: Date } = {}): Pr
 
     const slot = getDuePeriod(row.kind, now, row.timeZone);
 
-    // Nothing can be due when no route existed at the send time, or, for
-    // reminders, when the user's timing changed after it.
     if (
       !slot ||
       !row.firstRoutedAt ||

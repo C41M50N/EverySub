@@ -51,7 +51,7 @@ export function useDeleteCollection() {
 
   return useMutation({
     mutationFn: (collectionId: string) => deleteCollection({ data: { collectionId } }),
-    // Notification routes list collections by name.
+    // Deleting a collection also removes its notification routes.
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: collectionsListQueryKey }),

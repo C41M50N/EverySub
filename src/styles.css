@@ -24,7 +24,6 @@
   --font-mono:
     'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 
-  /* Briefly marks a table row that just changed, then fades to its usual background. */
   --animate-row-highlight: row-highlight 1.6s ease-out;
 
   @keyframes row-highlight {
@@ -33,7 +32,6 @@
     }
   }
 
-  /* Entrances and interactions settle with `reveal`; `spring` overshoots slightly. */
   --ease-reveal: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
@@ -96,7 +94,6 @@
     }
   }
 
-  /* The 404 receipt's stamp, pressed down onto the paper as it settles. */
   --animate-stamp-in: stamp-in 280ms cubic-bezier(0.55, 0, 1, 0.45) 700ms both;
 
   @keyframes stamp-in {
@@ -124,7 +121,6 @@
   }
 }
 
-/* The deep blue panel behind the product shot and the closing call to action. */
 @utility bg-brand-glow {
   background-color: var(--color-brand);
   background-image: radial-gradient(
@@ -331,11 +327,6 @@ body,
   }
 }
 
-/*
- * Onboarding hands over to the dashboard in a view transition: the metrics,
- * named `dashboard-metrics`, glide to their new spot while the rest of the
- * page crossfades.
- */
 ::view-transition-group(dashboard-metrics) {
   animation-duration: 450ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);

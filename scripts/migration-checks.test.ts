@@ -25,8 +25,6 @@ describe('checkJournal', () => {
   });
 
   it('treats a migration already applied on main as applied, unless its entry differs', () => {
-    // A branch stacked on one that was squash-merged: main has 0001_users, and
-    // the branch still carries it after its merge-base.
     const mergeBase = applied.slice(0, 1);
     const head = [...applied, { tag: '0002_subscriptions', when: 3000 }];
     const edited = [mergeBase[0], { tag: '0001_users', when: 2500 }, { tag: '0002_subscriptions', when: 3000 }];

@@ -2,23 +2,13 @@ import { toCategoryNameKey } from '@/features/categories/names';
 
 export type PopularService = {
   name: string;
-  /** Brand domain, saved as the subscription's icon. */
   domain: string;
-  /** What the service is, shown under its name. */
   kind: string;
-  /** Starter category it belongs in, matched by name in the collection. */
   category: string;
-  /** Other names people search for it by. */
   aliases?: string[];
 };
 
-/**
- * Services people commonly pay for, so adding one starts from a name and logo
- * instead of a blank form. Prices are left out on purpose: plans vary too much
- * to guess, and the user fills in what they actually pay.
- *
- * The first few are the quick-add suggestions shown before any search.
- */
+/** Ordered by popularity: the first `QUICK_ADD_LIMIT` entries are default suggestions, and array order breaks search ties. */
 export const POPULAR_SERVICES: PopularService[] = [
   { name: 'Netflix', domain: 'netflix.com', kind: 'Streaming', category: 'Entertainment' },
   { name: 'Spotify', domain: 'spotify.com', kind: 'Music', category: 'Entertainment' },
@@ -144,10 +134,8 @@ export const POPULAR_SERVICES: PopularService[] = [
   },
 ];
 
-/** How many services the quick-add list shows at once. */
 export const QUICK_ADD_LIMIT = 4;
 
-/** Compares names by their letters and digits, so "iCloud+" matches "icloud". */
 function toSearchKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -156,7 +144,6 @@ function namesOf(service: PopularService): string[] {
   return [service.name, ...(service.aliases ?? [])];
 }
 
-/** Lower is better: a name that starts with the query, then a word that does, then anywhere. */
 function rankMatch(service: PopularService, queryKey: string): number | null {
   let best: number | null = null;
 
@@ -179,15 +166,9 @@ function rankMatch(service: PopularService, queryKey: string): number | null {
 
 export type ServiceSearchResult = {
   services: PopularService[];
-  /** Whether a service is named exactly what was typed, so it needn't be offered as a custom name. */
   exactMatch: boolean;
 };
 
-/**
- * Finds popular services by name or alias. An empty query returns the default
- * suggestions. Matches keep catalog order within each rank, so better-known
- * services come first.
- */
 export function searchPopularServices(query: string, limit = QUICK_ADD_LIMIT): ServiceSearchResult {
   const queryKey = toSearchKey(query);
 
@@ -211,11 +192,7 @@ function toWordKeys(value: string): string[] {
   return value.split(/\s+/).map(toSearchKey).filter(Boolean);
 }
 
-/**
- * The subscription already tracking a service: one named after it, an alias,
- * or its name plus a plan, like "Netflix Premium". Domains aren't compared,
- * since one brand domain can cover several services.
- */
+/** Matches by name/alias only—domains aren't compared because one brand domain can cover multiple services. */
 export function findTrackedSubscription<Subscription extends { name: string }>(
   service: PopularService,
   subscriptions: Subscription[],
@@ -230,7 +207,6 @@ export function findTrackedSubscription<Subscription extends { name: string }>(
   });
 }
 
-/** A subscription with this name, ignoring case and punctuation. */
 export function findSubscriptionNamed<Subscription extends { name: string }>(
   name: string,
   subscriptions: Subscription[],
@@ -240,7 +216,6 @@ export function findSubscriptionNamed<Subscription extends { name: string }>(
   return subscriptions.find((subscription) => toSearchKey(subscription.name) === key);
 }
 
-/** The collection's category for a service, if the collection still has one by that name. */
 export function findServiceCategoryId(
   service: PopularService,
   categories: { id: string; name: string }[],

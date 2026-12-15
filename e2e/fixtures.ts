@@ -12,16 +12,10 @@ import { seedAccount, seedUser } from '@/test/db';
 
 export { expect } from '@playwright/test';
 
-/**
- * Better Auth's session cookie, named as the app's auth instance names it. It
- * has no `__Secure-` prefix because BETTER_AUTH_URL in .env.test is plain
- * http. The value is the session token signed the way better-call signs
- * cookies: HMAC-SHA256 with the auth secret, base64, appended after a dot.
- */
+// No `__Secure-` prefix because BETTER_AUTH_URL in .env.test is plain HTTP.
 const SESSION_COOKIE_NAME = 'better-auth.session_token';
 const SESSION_DAYS = 7;
 
-/** Signs the browser in as `userId` by inserting a session row and setting its cookie. */
 async function signIn(context: BrowserContext, baseURL: string | undefined, userId: string) {
   if (!baseURL) {
     throw new Error('Browser tests need `use.baseURL` in playwright.config.ts.');
@@ -38,6 +32,7 @@ async function signIn(context: BrowserContext, baseURL: string | undefined, user
     updatedAt: now,
   });
 
+  // Matches better-call's signed cookie format.
   const signature = createHmac('sha256', ENV.BETTER_AUTH_SECRET).update(token).digest('base64');
 
   await context.addCookies([
@@ -53,18 +48,12 @@ async function signIn(context: BrowserContext, baseURL: string | undefined, user
 
 type TrackedSubscription = {
   name: string;
-  /** Monthly, in cents. */
-  costAmount: number;
+  monthlyCostCents: number;
 };
 
 type Fixtures = {
-  /** Signs in as someone who has signed up with Google and never opened the app. */
   signInAsNewUser: () => Promise<void>;
-  /**
-   * Signs in as an account that has opened the app before, so it owns a
-   * Personal collection. Subscriptions passed in are already tracked there,
-   * which also completes onboarding, as a real first save does.
-   */
+  /** Seeds a Personal collection (via `seedAccount`); passing `tracking` also completes onboarding. */
   signInAsAccount: (options?: { tracking?: TrackedSubscription[] }) => Promise<{ collectionId: string }>;
 };
 
@@ -102,7 +91,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
           collectionId,
           name: subscription.name,
           iconRef: '',
-          costAmount: subscription.costAmount,
+          costAmount: subscription.monthlyCostCents,
           costFrequency: 'monthly',
           nextInvoiceDate: format(new Date(), 'yyyy-MM-dd'),
         });

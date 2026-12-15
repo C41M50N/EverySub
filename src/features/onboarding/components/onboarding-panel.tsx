@@ -9,19 +9,15 @@ import type { PopularService } from '@/features/onboarding/popular-services';
 import type { SubscriptionRecord } from '@/features/subscriptions/queries';
 
 type OnboardingPanelProps = {
-  /** The page heading, which focus falls back to. */
   headingRef: React.Ref<HTMLHeadingElement>;
   subscriptions: SubscriptionRecord[];
   onImportFiles: (files: File[], trigger: HTMLElement) => void;
   onAddService: (service: PopularService, trigger: HTMLElement) => void;
   onAddByHand: (name: string, trigger: HTMLElement) => void;
-  /** Leaves onboarding for the full dashboard. */
   onFinish: () => void;
-  /** The dashboard's metrics, shown as a preview that fills in. */
   metrics: React.ReactNode;
 };
 
-/** Names shown before the rest are counted, as in "Netflix, Spotify, and 3 more". */
 const NAMED_LIMIT = 3;
 
 const listFormat = new Intl.ListFormat('en', {
@@ -29,11 +25,6 @@ const listFormat = new Intl.ListFormat('en', {
   type: 'conjunction',
 });
 
-/**
- * The dashboard's first-run state. It stays up while someone adds what they
- * know, with the dashboard's own figures filling in below, and hands over to
- * the full dashboard when they're done.
- */
 export function OnboardingPanel({
   headingRef,
   subscriptions,
@@ -120,7 +111,6 @@ export function OnboardingPanel({
   );
 }
 
-/** "Netflix, Spotify, and iCloud+", in the order they were added. */
 function describeAdded(subscriptions: SubscriptionRecord[]): string {
   const names = [...subscriptions]
     .sort(

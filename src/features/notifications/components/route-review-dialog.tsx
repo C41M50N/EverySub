@@ -44,10 +44,6 @@ function describeStart(
     : `Overviews go out at 9:00 AM (${zone}) on the 1st of each month, starting with the next one. Nothing is sent right away.`;
 }
 
-/**
- * Shown the first time a collection sends anything to a destination: the user
- * reviews which subscriptions may appear before the route is saved.
- */
 export function RouteReviewDialog({
   target,
   onOpenChange,

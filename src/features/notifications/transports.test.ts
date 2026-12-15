@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildReminderContent, type ReminderItem } from '@/features/notifications/content';
 import { prepareDelivery, type DeliveryDestination } from '@/features/notifications/transports';
 
-// The Resend SDK is the external boundary. Rendering, request identity, and
-// the send wrapper all run for real.
 const { send } = vi.hoisted(() => ({ send: vi.fn() }));
 
 vi.mock('resend', () => ({
@@ -40,7 +38,6 @@ const music: ReminderItem = {
   amountCents: 1699,
 };
 
-/** Each attempt rebuilds its content from current state, as delivery does. */
 function reminder(items: ReminderItem[]) {
   return buildReminderContent({
     meta: {
@@ -90,7 +87,6 @@ describe('email request identity', () => {
 
   it('uses a new identity when the content changes before a retry', async () => {
     const original = await attempt(first);
-    // Tunebox Family was excluded from notifications before the retry.
     const retry = await attempt({ ...first, items: [video], at: '2026-10-04T13:02:00Z' });
 
     expect(retry.idempotencyKey).not.toBe(original.idempotencyKey);

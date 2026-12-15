@@ -16,11 +16,6 @@ import { signOut } from '@/features/auth/sign-out';
 import { getBrowserTimeZone } from '@/features/notifications/time';
 import { useSetUpAccount } from '@/features/onboarding/mutations';
 
-/**
- * Shown while an account without collections gets its Personal collection,
- * then opens that collection's dashboard. There's nothing to fill in; the
- * browser's time zone is the only input.
- */
 export function AccountSetup() {
   const navigate = useNavigate();
   const { mutateAsync: setUpAccount } = useSetUpAccount();
@@ -48,8 +43,6 @@ export function AccountSetup() {
     }
   }, [setUpAccount, navigate]);
 
-  // Setup is safe to repeat, but there's no reason to ask twice when Strict
-  // Mode runs effects again.
   useEffect(() => {
     if (!startedRef.current) {
       startedRef.current = true;

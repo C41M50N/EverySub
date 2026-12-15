@@ -9,24 +9,14 @@ import type { ReminderInvitationData } from '@/features/onboarding/queries';
 import { formatUpcomingDay } from '@/features/subscriptions/format';
 
 type ReminderInvitationCardProps = {
-  /** The pending invitation, if the account has one. */
   invitation: ReminderInvitationData | null;
-  /** False while onboarding or a dialog is up, so it waits to be seen. */
   ready: boolean;
-  /** The dashboard's collection, also used when the invitation's collection was deleted. */
   currentCollection: { id: string; name: string };
-  /** The dashboard collection's next charge, to make the invitation concrete. */
   nextCharge: { name: string; date: string } | null;
   now: Date;
-  /** Called after "Not now" removes the card, so focus can move on. */
   onDismiss: () => void;
 };
 
-/**
- * Offers reminder setup once, at the top of the dashboard after onboarding.
- * Showing it uses it up, so dismissing it, leaving, or refreshing never brings
- * it back; reminders stay a click away in notification settings.
- */
 export function ReminderInvitationCard({
   invitation,
   ready,
@@ -79,8 +69,6 @@ export function ReminderInvitationCard({
   }
 
   const collection = shown.collection ?? currentCollection;
-  // The next charge comes from this dashboard, so it only fits an invitation
-  // for the same collection.
   const charge = collection.id === currentCollection.id ? nextCharge : null;
 
   return (

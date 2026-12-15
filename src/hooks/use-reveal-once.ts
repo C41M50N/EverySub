@@ -10,15 +10,9 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
 export type RevealState = 'static' | 'pending' | 'in';
 
 type RevealOptions = {
-  /** Fraction of the element that must be visible before it reveals. */
   threshold?: number;
 };
 
-/**
- * Plays an entrance animation once, the first time an element scrolls into
- * view. Expose the result as `data-reveal` on the element, and apply hidden
- * starting styles only under `[data-reveal="pending"]`.
- */
 export function useRevealOnce(ref: RefObject<Element | null>, { threshold = 0 }: RevealOptions = {}): RevealState {
   const [state, setState] = useState<RevealState>('static');
 

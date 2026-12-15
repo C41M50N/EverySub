@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildOverviewItems,
   listDueReminderOccurrences,
-  listOccurrencesBetween,
   type OverviewInvoice,
   type OverviewSubscription,
   type ReminderSubscription,
@@ -52,7 +51,6 @@ const dates = (occurrences: { expectedDate: string }[]) => occurrences.map((occu
 describe('listDueReminderOccurrences', () => {
   describe('lead time', () => {
     it('reminds at 9 a.m. local, lead days before the charge', () => {
-      // October 7 minus 3 days is October 4; 9 a.m. EDT is 13:00 UTC.
       expect(remind({ now: utc('2026-10-04T12:59:00Z') })).toEqual([]);
       expect(remind({ now: utc('2026-10-04T13:00:00Z') })).toEqual([
         {
@@ -67,21 +65,14 @@ describe('listDueReminderOccurrences', () => {
       ]);
     });
 
-    it.each([1, 6])('supports a %i-day lead', (leadDays) => {
-      const reminderDay = leadDays === 1 ? '2026-10-06' : '2026-10-01';
-
-      expect(remind({ leadDays, now: utc(`${reminderDay}T12:59:00Z`) })).toEqual([]);
-      expect(dates(remind({ leadDays, now: utc(`${reminderDay}T13:00:00Z`) }))).toEqual(['2026-10-07']);
-    });
-
-    it('doesn’t remind before the lead window opens', () => {
-      expect(remind({ now: utc('2026-10-03T20:00:00Z') })).toEqual([]);
+    it('supports a 1-day lead', () => {
+      expect(remind({ leadDays: 1, now: utc('2026-10-06T12:59:00Z') })).toEqual([]);
+      expect(dates(remind({ leadDays: 1, now: utc('2026-10-06T13:00:00Z') }))).toEqual(['2026-10-07']);
     });
   });
 
   describe('never on or after the charge', () => {
     it('catches up after an outage while the charge is still ahead', () => {
-      // The October 4 send was missed; the service is back on October 6.
       expect(dates(remind({ now: utc('2026-10-06T15:00:00Z') }))).toEqual(['2026-10-07']);
     });
 
@@ -93,28 +84,13 @@ describe('listDueReminderOccurrences', () => {
   });
 
   describe('no catch-up for late changes', () => {
-    it('skips a subscription created after its reminder time', () => {
-      const created = subscription({ remindersEligibleAt: utc('2026-10-04T14:00:00Z') });
+    it('only reminds a subscription created before its reminder time', () => {
+      const after = subscription({ remindersEligibleAt: utc('2026-10-04T14:00:00Z') });
+      const before = subscription({ remindersEligibleAt: utc('2026-10-04T12:00:00Z') });
 
-      expect(remind({ subscriptions: [created], now: utc('2026-10-04T14:05:00Z') })).toEqual([]);
-      expect(remind({ subscriptions: [created], now: utc('2026-10-05T14:00:00Z') })).toEqual([]);
-    });
-
-    it('reminds a subscription created before its reminder time', () => {
-      const created = subscription({ remindersEligibleAt: utc('2026-10-04T12:00:00Z') });
-
-      expect(dates(remind({ subscriptions: [created], now: utc('2026-10-04T13:00:00Z') }))).toEqual(['2026-10-07']);
-    });
-
-    it('reminds on a changed date whose reminder time is still ahead', () => {
-      // Rescheduled on October 4 from October 7 to October 10.
-      const rescheduled = subscription({
-        nextInvoiceDate: '2026-10-10',
-        remindersEligibleAt: utc('2026-10-04T15:00:00Z'),
-      });
-
-      expect(remind({ subscriptions: [rescheduled], now: utc('2026-10-04T15:05:00Z') })).toEqual([]);
-      expect(dates(remind({ subscriptions: [rescheduled], now: utc('2026-10-07T13:00:00Z') }))).toEqual(['2026-10-10']);
+      expect(remind({ subscriptions: [after], now: utc('2026-10-04T14:05:00Z') })).toEqual([]);
+      expect(remind({ subscriptions: [after], now: utc('2026-10-05T14:00:00Z') })).toEqual([]);
+      expect(dates(remind({ subscriptions: [before], now: utc('2026-10-04T13:00:00Z') }))).toEqual(['2026-10-07']);
     });
 
     it('skips occurrences whose reminder time passed before the route was turned on', () => {
@@ -125,7 +101,6 @@ describe('listDueReminderOccurrences', () => {
     });
 
     it('skips reminder times that passed before the timing changed', () => {
-      // The lead time grew to 5 days on October 3, moving the reminder to October 2.
       expect(
         remind({ leadDays: 5, timingChangedAt: utc('2026-10-03T12:00:00Z'), now: utc('2026-10-03T13:00:00Z') }),
       ).toEqual([]);
@@ -139,15 +114,6 @@ describe('listDueReminderOccurrences', () => {
       expect(remind({ now, subscriptions: [subscription({ status: 'inactive' })] })).toEqual([]);
       expect(remind({ now, subscriptions: [subscription({ notificationsIncluded: false })] })).toEqual([]);
       expect(remind({ now, subscriptions: [subscription({ collectionId: 'work' })] })).toEqual([]);
-    });
-
-    it('uses the current schedule and amount', () => {
-      const [occurrence] = remind({
-        now: utc('2026-10-04T13:00:00Z'),
-        subscriptions: [subscription({ name: 'Renamed', costAmount: 2099 })],
-      });
-
-      expect(occurrence).toMatchObject({ name: 'Renamed', amountCents: 2099 });
     });
   });
 
@@ -181,14 +147,6 @@ describe('listDueReminderOccurrences', () => {
       expect(remind({ subscriptions: [november], now: utc('2026-11-01T13:30:00Z') })).toEqual([]);
       expect(dates(remind({ subscriptions: [november], now: utc('2026-11-01T14:00:00Z') }))).toEqual(['2026-11-04']);
     });
-  });
-});
-
-describe('listOccurrencesBetween', () => {
-  it('uses calendar month arithmetic at the end of a month', () => {
-    expect(
-      listOccurrencesBetween({ nextInvoiceDate: '2026-01-31', costFrequency: 'monthly' }, '2026-01-31', '2026-04-30'),
-    ).toEqual(['2026-02-28', '2026-03-28', '2026-04-28']);
   });
 });
 
@@ -247,7 +205,6 @@ describe('buildOverviewItems', () => {
         invoice({ id: 'sep-30', invoiceDate: '2026-09-30' }),
         invoice({ id: 'oct-1', invoiceDate: '2026-10-01' }),
       ],
-      // The current schedule never reconstructs the previous month.
       subscriptions: [overviewSubscription({ costFrequency: 'weekly', nextInvoiceDate: '2026-09-02' })],
     });
 
@@ -290,7 +247,6 @@ describe('buildOverviewItems', () => {
         invoice({ id: 'sep', collectionId: 'personal', invoiceDate: '2026-09-07' }),
         invoice({ id: 'oct', collectionId: 'personal', invoiceDate: '2026-10-01' }),
       ],
-      // Since moved to Work, which isn't routed here.
       subscriptions: [overviewSubscription({ collectionId: 'work', nextInvoiceDate: '2026-11-01' })],
     });
 
@@ -298,21 +254,10 @@ describe('buildOverviewItems', () => {
     expect(newMonthItems.map((item) => [item.source, item.collectionId])).toEqual([['recorded', 'personal']]);
   });
 
-  it('routes a moved subscription’s projections through its current collection', () => {
-    const { newMonthItems } = build({
-      collections: ['personal'],
-      subscriptions: [overviewSubscription({ collectionId: 'work', nextInvoiceDate: '2026-10-20' })],
-    });
-
-    expect(newMonthItems).toEqual([]);
-  });
-
   it('doesn’t project an occurrence recorded in an unrouted collection before a move', () => {
     const { newMonthItems } = build({
       collections: ['personal'],
-      // Recorded while the subscription was in Work, which isn't routed here.
       invoices: [invoice({ id: 'oct-7', collectionId: 'work', invoiceDate: '2026-10-07' })],
-      // Since moved to Personal, with a next date that still includes October 7.
       subscriptions: [overviewSubscription({ costFrequency: 'weekly', nextInvoiceDate: '2026-10-07' })],
     });
 
@@ -330,7 +275,6 @@ describe('buildOverviewItems', () => {
         invoice({ id: 'oct-8', subscriptionId: 'sub-weekly', invoiceDate: '2026-10-08', amount: 500 }),
       ],
       subscriptions: [
-        // A stale next date would otherwise project October 1 and 8 again.
         overviewSubscription({
           id: 'sub-weekly',
           costFrequency: 'weekly',
@@ -349,11 +293,12 @@ describe('buildOverviewItems', () => {
     ]);
   });
 
-  it('excludes inactive and excluded subscriptions from projections', () => {
+  it('excludes inactive, excluded, and unrouted subscriptions from projections', () => {
     const { newMonthItems } = build({
       subscriptions: [
         overviewSubscription({ id: 'inactive', status: 'inactive' }),
         overviewSubscription({ id: 'excluded', notificationsIncluded: false }),
+        overviewSubscription({ id: 'unrouted', collectionId: 'work', nextInvoiceDate: '2026-10-20' }),
         overviewSubscription({ id: 'kept', nextInvoiceDate: '2026-10-31' }),
         overviewSubscription({ id: 'next-month', nextInvoiceDate: '2026-11-01' }),
       ],

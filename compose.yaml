@@ -1,6 +1,4 @@
-# Postgres for the database tests (`bun run test:db`). The connection string
-# in .env.test matches this service. Data lives in memory and is gone when the
-# container stops, which is what a test database should do.
+# Connection credentials match DATABASE_URL in .env.test.
 services:
   postgres:
     image: postgres:18

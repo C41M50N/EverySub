@@ -207,7 +207,6 @@ export function SectionHeading({
   );
 }
 
-/** A collection's name, its count and subtotal, and its rows. */
 export function CollectionBlock({
   name,
   itemCount,
@@ -258,7 +257,6 @@ export function CollectionBlock({
   );
 }
 
-/** One occurrence: date, name with an optional tag, and amount. */
 export function ItemRow({
   date,
   name,

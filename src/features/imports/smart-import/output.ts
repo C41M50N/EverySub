@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 import { subscriptionCostFrequencyEnum } from '@/lib/db/subscription-schema';
 
-/** The most items one run returns across both confidence lists. */
 export const SMART_IMPORT_MAX_ITEMS = 150;
 
 // OpenAI strict schemas don't support optional properties, so a field the

@@ -17,11 +17,6 @@ export function getCollectionFilter(userId: string, collectionId: string) {
   return and(eq(collectionTable.userId, userId), eq(collectionTable.id, collectionId));
 }
 
-/**
- * Builds a copy name that does not collide with any of the user's existing
- * collection names, e.g. "Name (copy)", "Name (copy 2)", "Name (copy 3)".
- * Collision checks are case-insensitive to match the DB uniqueness rule.
- */
 function buildUniqueCopyName(baseName: string, existingNames: Set<string>): string {
   const takenLower = new Set([...existingNames].map((name) => name.toLowerCase()));
   const isTaken = (candidate: string) => takenLower.has(candidate.toLowerCase());
@@ -139,8 +134,6 @@ export async function duplicateMyCollection(input: { userId: string; collectionI
       })
       .returning();
 
-    // Categories are collection-scoped, so copy them into the new collection
-    // first and remap each subscription's categoryId to its copy.
     const sourceCategories = await tx
       .select()
       .from(categoryTable)
@@ -198,7 +191,6 @@ export async function duplicateMyCollection(input: { userId: string; collectionI
   });
 }
 
-/** Deletes a collection and everything in it, unless it's the user's last one. */
 export async function deleteMyCollection(input: { userId: string; collectionId: string }) {
   return db.transaction(async (tx) => {
     // Locking all of the user's collections, in a fixed order, serializes

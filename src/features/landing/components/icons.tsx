@@ -96,7 +96,6 @@ export function BellIcon(props: IconProps) {
   );
 }
 
-/** Google's multicolor "G", which keeps its brand colors. */
 export function GoogleIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 48 48" aria-hidden {...props}>

@@ -62,7 +62,6 @@ function RenameCollectionForm({
       return;
     }
 
-    // Nothing changed: close without hitting the server.
     if (parsed.data === collection.name) {
       onOpenChange(false);
       return;

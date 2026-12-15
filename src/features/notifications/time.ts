@@ -1,12 +1,9 @@
 import { TZDate } from '@date-fns/tz';
 
-/** Scheduled notifications target this local hour in the user's time zone. */
 export const NOTIFICATION_SEND_HOUR = 9;
 
-/** A missed monthly overview may still go out through this local day. */
 export const OVERVIEW_LAST_CATCH_UP_DAY = 7;
 
-/** Used for invoice processing when a user hasn't chosen a time zone. */
 export const FALLBACK_TIME_ZONE = 'UTC';
 
 // IANA names are "Area/Location" (or UTC). Runtimes also accept abbreviations
@@ -14,7 +11,6 @@ export const FALLBACK_TIME_ZONE = 'UTC';
 // rules, so those are rejected.
 const IANA_NAME = /^(?:UTC|[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+)$/;
 
-/** The runtime's canonical name for an IANA time zone, or null if it isn't one. */
 export function normalizeTimeZone(timeZone: string): string | null {
   if (!IANA_NAME.test(timeZone)) {
     return null;
@@ -29,7 +25,6 @@ export function normalizeTimeZone(timeZone: string): string | null {
   }
 }
 
-/** This browser's IANA time zone, or null when it can't be detected. */
 export function getBrowserTimeZone(): string | null {
   try {
     return normalizeTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -59,7 +54,6 @@ export function addDaysToDateKey(dateKey: string, days: number): string {
   return `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
-/** Adds calendar months to a month key (yyyy-MM). */
 export function addMonthsToMonthKey(monthKey: string, months: number): string {
   const [year, month] = monthKey.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1 + months, 1));
@@ -71,35 +65,27 @@ export function toMonthKey(dateKey: string): string {
   return dateKey.slice(0, 7);
 }
 
-/** The calendar date at `instant` in `timeZone`. */
 export function toLocalDateKey(instant: Date, timeZone: string): string {
   const local = new TZDate(instant.getTime(), timeZone);
 
   return `${pad(local.getFullYear(), 4)}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}`;
 }
 
-/** The instant a local wall-clock hour occurs on a calendar date. */
 export function zonedTimeToInstant(dateKey: string, hour: number, timeZone: string): Date {
   const [year, month, day] = parseDateKey(dateKey);
 
   return new Date(new TZDate(year, month - 1, day, hour, 0, 0, 0, timeZone).getTime());
 }
 
-/** 9 a.m. on a calendar date in the user's time zone. */
 export function getSendTime(dateKey: string, timeZone: string): Date {
   return zonedTimeToInstant(dateKey, NOTIFICATION_SEND_HOUR, timeZone);
 }
 
 export type ReminderSlot = {
-  /** The local date whose 9 a.m. send is the most recent one due. */
   date: string;
   scheduledFor: Date;
 };
 
-/**
- * The most recent 9 a.m. reminder send that is due at `now`. Before 9 a.m. it
- * is yesterday's, so a run that resumes after an outage still sends it.
- */
 export function getDueReminderSlot(now: Date, timeZone: string): ReminderSlot {
   const today = toLocalDateKey(now, timeZone);
   const todaySendTime = getSendTime(today, timeZone);
@@ -108,16 +94,15 @@ export function getDueReminderSlot(now: Date, timeZone: string): ReminderSlot {
     return { date: today, scheduledFor: todaySendTime };
   }
 
+  // Before 9 a.m., fall back to yesterday's slot so a run resuming after an outage still sends it.
   const yesterday = addDaysToDateKey(today, -1);
 
   return { date: yesterday, scheduledFor: getSendTime(yesterday, timeZone) };
 }
 
 export type OverviewPeriod = {
-  /** The new month (yyyy-MM) the overview is scheduled for. */
   month: string;
   previousMonth: string;
-  /** 9 a.m. on the month's first local day. */
   scheduledFor: Date;
   /** Date range of the new month, end exclusive. */
   startDate: string;
@@ -142,10 +127,6 @@ export function getOverviewPeriod(month: string, timeZone: string): OverviewPeri
   };
 }
 
-/**
- * Whether a month's overview may still be sent at `now`: from 9 a.m. on the
- * first through the end of local day 7.
- */
 export function isOverviewSendable(month: string, now: Date, timeZone: string): boolean {
   const today = toLocalDateKey(now, timeZone);
 
@@ -156,14 +137,12 @@ export function isOverviewSendable(month: string, now: Date, timeZone: string): 
   return now >= getOverviewPeriod(month, timeZone).scheduledFor;
 }
 
-/** The monthly overview that is due at `now`, if its send window is open. */
 export function getDueOverviewPeriod(now: Date, timeZone: string): OverviewPeriod | null {
   const month = toMonthKey(toLocalDateKey(now, timeZone));
 
   return isOverviewSendable(month, now, timeZone) ? getOverviewPeriod(month, timeZone) : null;
 }
 
-/** A short zone name for display, e.g. "EDT" or "GMT+5:45". */
 export function getTimeZoneAbbreviation(timeZone: string, at: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(at);
 

@@ -94,7 +94,6 @@ export function SiteFooter() {
   );
 }
 
-/** The single-row footer of the standalone pages, like sign-in and 404. */
 export function CompactFooter({ className }: { className?: string }) {
   return (
     <footer

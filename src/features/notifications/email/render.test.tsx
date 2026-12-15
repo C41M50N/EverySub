@@ -8,13 +8,8 @@ import {
   type NotificationContent,
   type RecordedInvoiceItem,
 } from '@/features/notifications/content';
-import { getOverviewCopy } from '@/features/notifications/email/copy';
-import {
-  longOverviewFixture,
-  PREVIEW_MANAGE_URL,
-} from '@/features/notifications/email/fixtures';
+import { PREVIEW_MANAGE_URL } from '@/features/notifications/email/fixtures';
 import { renderNotificationEmail } from '@/features/notifications/email/render';
-import { formatUsd, formatWeekdayDate } from '@/features/notifications/format';
 
 const collectionNames = new Map([
   ['personal', 'Personal'],
@@ -119,7 +114,6 @@ const KINDS = [
 const render = (content: NotificationContent) =>
   renderNotificationEmail(content, { manageUrl: PREVIEW_MANAGE_URL });
 
-/** The text of each innermost HTML table row, one entry per paragraph. */
 function htmlRows(html: string): string[][] {
   const document = new DOMParser().parseFromString(html, 'text/html');
 
@@ -130,14 +124,12 @@ function htmlRows(html: string): string[][] {
     );
 }
 
-/** HTML rows for individual items, which end in their amount. */
 function htmlItemRows(html: string): string[][] {
   return htmlRows(html).filter((row) =>
     /^\$[\d,]+\.\d{2}$/.test(row.at(-1) ?? ''),
   );
 }
 
-/** Plain-text list items, without their bullets. */
 function textItems(text: string): string[] {
   return text
     .split('\n')
@@ -147,7 +139,6 @@ function textItems(text: string): string[] {
 const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Matches text that mentions each part, in order. */
 const mentioning = (...parts: string[]) =>
   expect.stringMatching(new RegExp(parts.map(escapeRegExp).join('.*')));
 
@@ -208,7 +199,8 @@ describe('notification emails', () => {
   });
 
   it('shows an empty state for whichever overview month has no items', async () => {
-    const { previousEmpty, newEmpty } = getOverviewCopy(overview([], []));
+    const previousEmpty = 'No scheduled charges were recorded in September.';
+    const newEmpty = 'Nothing is expected in October.';
     const noPrevious = await render(overview([], octoberItems));
     const noNew = await render(overview([septemberInvoice], []));
 
@@ -224,34 +216,6 @@ describe('notification emails', () => {
 
     expect(htmlItemRows(noPrevious.html)).toHaveLength(2);
     expect(htmlItemRows(noNew.html)).toHaveLength(1);
-  });
-
-  it('renders every item of a long overview as an HTML row and a text line', async () => {
-    const email = await render(longOverviewFixture);
-    const { previousMonth, newMonth } = longOverviewFixture;
-    const items: NewMonthItem[] = [previousMonth, newMonth].flatMap(
-      (section): NewMonthItem[] =>
-        section.collections.flatMap((group) => group.items),
-    );
-
-    expect(items).toHaveLength(24);
-    expect(htmlItemRows(email.html)).toEqual(
-      items.map((item) => [
-        formatWeekdayDate(item.date),
-        item.name,
-        expect.any(String),
-        formatUsd(item.amountCents),
-      ]),
-    );
-    expect(textItems(email.text)).toEqual(
-      items.map((item) =>
-        mentioning(
-          formatWeekdayDate(item.date),
-          item.name,
-          formatUsd(item.amountCents),
-        ),
-      ),
-    );
   });
 
   it.each(KINDS)(

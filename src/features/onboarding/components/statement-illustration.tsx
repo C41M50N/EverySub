@@ -6,7 +6,6 @@ type StatementLine = {
   date: string;
   merchant: string;
   amount: string;
-  /** A recurring charge, highlighted the way smart import picks it out. */
   recurring?: boolean;
 };
 
@@ -34,18 +33,12 @@ const LINES: StatementLine[] = [
 
 const RECURRING_COUNT = LINES.filter((line) => line.recurring).length;
 
-/**
- * A card statement with its subscriptions highlighted, so the drop zone shows
- * what smart import does instead of describing it. Purely decorative.
- */
 export function StatementIllustration({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
       className={cn('pointer-events-none select-none', className)}
     >
-      {/* Fades out below what it found, so the statement reads as continuing
-          rather than being cut off by the drop zone's edge. */}
       <div className="h-110 w-68 rotate-[2.5deg] rounded-lg bg-card [mask-image:linear-gradient(to_bottom,#000_60%,transparent_78%)] px-4.5 pt-5 shadow-[0_24px_40px_-8px_rgb(20_35_60/0.16),0_2px_4px_rgb(20_35_60/0.08)] ring-1 ring-foreground/5">
         <div className="flex items-start justify-between border-b border-dashed border-foreground/20 pb-3.5">
           <div className="flex flex-col gap-1">

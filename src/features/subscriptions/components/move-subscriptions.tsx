@@ -32,13 +32,6 @@ export type MoveSubscriptions = (
   options?: { onSuccess?: () => void },
 ) => void;
 
-/**
- * Moves subscriptions immediately and reports the result in a toast.
- *
- * Toasts are shown from each call's promise rather than `mutate` callbacks.
- * Those callbacks fire only for the latest call while the component is
- * mounted, so a second move would drop the first move's toast.
- */
 export function useMoveSubscriptionsWithFeedback() {
   const { mutateAsync: moveSubscriptions, isPending } = useMoveSubscriptions();
 
@@ -50,6 +43,8 @@ export function useMoveSubscriptionsWithFeedback() {
         return;
       }
 
+      // Use the promise instead of mutate() callbacks, which only fire for the
+      // latest call while mounted and would drop an earlier move's toast.
       moveSubscriptions({
         subscriptionIds: subscriptions.map((subscription) => subscription.id),
         collectionId: target.id,
@@ -72,7 +67,6 @@ export function useMoveSubscriptionsWithFeedback() {
 }
 
 type MoveTargetsProps = {
-  /** Every collection except the current one, ordered by name. */
   targets: CollectionRecord[];
   onSelect: (target: CollectionRecord) => void;
 };
@@ -89,7 +83,6 @@ function MoveTargetItems({ targets, onSelect }: MoveTargetsProps) {
   );
 }
 
-/** The row actions "Move to" submenu. */
 export function MoveToSubmenu({ targets, onSelect }: MoveTargetsProps) {
   const label = <MenuActionItem icon={FolderInputIcon} label="Move to" />;
 
@@ -123,7 +116,6 @@ export function MoveToSubmenu({ targets, onSelect }: MoveTargetsProps) {
   );
 }
 
-/** The selection bar "Move to" button and its collection dropdown. */
 export function MoveToButton({
   targets,
   disabled,

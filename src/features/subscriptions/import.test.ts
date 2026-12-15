@@ -15,7 +15,6 @@ const baseRecord = {
   deactivatedAt: '2026-09-20T14:30:00.000Z',
 };
 
-// The export's collection is ignored on import.
 const { collection: _collection, ...baseRow } = baseRecord;
 
 describe('parseSubscriptionImport', () => {

@@ -24,8 +24,6 @@ import type {
 import { subscriptionsListQueryKey } from '@/features/subscriptions/queries';
 import { track } from '@/lib/analytics';
 
-// Settings, destinations, routes, and inclusion all feed the same few views,
-// so every change refreshes everything under the notifications key.
 function useNotificationsMutation<Variables, Result>(
   mutationFn: (variables: Variables) => Promise<Result>,
   options: { invalidateSubscriptions?: boolean; onSuccess?: (variables: Variables) => void } = {},

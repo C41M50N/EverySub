@@ -53,11 +53,6 @@ function periodsBeforeToday(charge: Date, today: Date, frequency: SubscriptionCo
   }
 }
 
-/**
- * The first billing date on or after `today`, found by rolling forward from
- * the last charge at least one period. Each candidate is measured from the
- * charge date itself, so a charge on the 31st doesn't drift after February.
- */
 export function getNextInvoiceDateAfterCharge(
   lastChargeDate: string,
   frequency: SubscriptionCostFrequency,
@@ -66,6 +61,7 @@ export function getNextInvoiceDateAfterCharge(
   const charge = parseISO(lastChargeDate);
 
   for (let periods = Math.max(1, periodsBeforeToday(charge, parseISO(today), frequency)); ; periods += 1) {
+    // Always add from `charge` rather than stepping iteratively so 31st-of-month dates don't drift after February.
     const next = toDateKey(addPeriods(charge, frequency, periods));
 
     if (next >= today) {
@@ -74,7 +70,6 @@ export function getNextInvoiceDateAfterCharge(
   }
 }
 
-/** Reduces a URL-ish domain to the bare host logo.dev expects. */
 export function normalizeDomain(domain: string | null): string {
   if (domain === null) {
     return '';
@@ -88,7 +83,6 @@ export function normalizeDomain(domain: string | null): string {
     .replace(/[/?#].*$/, '');
 }
 
-/** Uses the collection's spelling for a category that already exists. */
 function matchCategory(category: string, existingCategories: string[]): string | null {
   const trimmed = category.trim();
 
@@ -126,7 +120,6 @@ function toCandidate(
   const base = {
     draft,
     descriptor: item.descriptor.trim() || null,
-    // Amounts are never converted, so a foreign charge always needs a look.
     reason: isUsd ? item.reason.trim() || null : `Charged in ${currency || 'another currency'}. Amount not converted.`,
   };
 
@@ -148,10 +141,6 @@ function toCandidate(
   };
 }
 
-/**
- * Turns agent output into review rows. The agent never does date arithmetic;
- * the next invoice date is computed here from the last charge.
- */
 export function candidatesFromAgentOutput(
   output: SmartImportOutput,
   context: { today: string; categories: string[] },

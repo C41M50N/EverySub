@@ -34,7 +34,6 @@ function hash(...parts: string[]): string {
   return createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 32);
 }
 
-/** Secrets that should sign a request: the current one, plus rotated ones still in their grace period. */
 export function getActiveSigningSecrets(destination: DeliveryDestination, now: Date): string[] {
   return [
     ...(destination.signingSecret ? [destination.signingSecret] : []),
@@ -42,10 +41,6 @@ export function getActiveSigningSecrets(destination: DeliveryDestination, now: D
   ];
 }
 
-/**
- * Renders a notification for one destination. Rendering happens before each
- * attempt, so every attempt reflects the latest eligible content.
- */
 export async function prepareDelivery(input: {
   destination: DeliveryDestination;
   content: NotificationContent;

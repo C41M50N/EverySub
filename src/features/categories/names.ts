@@ -1,8 +1,3 @@
-/**
- * Every new collection starts with these ordinary categories, which users can
- * rename, delete, or add to. Duplicating a collection copies the source's
- * categories instead.
- */
 export const STARTER_CATEGORY_NAMES = [
   'Entertainment',
   'Productivity',
@@ -13,16 +8,11 @@ export const STARTER_CATEGORY_NAMES = [
   'Miscellaneous',
 ] as const;
 
-/**
- * The key a category name is compared by. Category names are unique per
- * collection by `lower(name)`, so two names with the same key are the same
- * category.
- */
+/** Matches the DB `lower(name)` uniqueness constraint. */
 export function toCategoryNameKey(name: string): string {
   return name.toLowerCase();
 }
 
-/** Removes case-insensitive duplicates, keeping the first casing seen. */
 export function dedupeCategoryNames(names: Iterable<string>): string[] {
   const namesByKey = new Map<string, string>();
 

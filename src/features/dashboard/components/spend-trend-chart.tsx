@@ -30,10 +30,7 @@ import {
 } from '@/features/dashboard/domain';
 import { formatCurrencyFromCents } from '@/features/subscriptions/cost';
 
-/** Bars stay slim regardless of card width; the band's leftover is air. */
 const MAX_BAR_PX = 24;
-
-/** Rounded data-end on the topmost segment only; the baseline stays square. */
 const BAR_RADIUS = 4;
 
 const chartConfig = {
@@ -54,13 +51,6 @@ type SpendTrendChartProps = {
   onRetry: () => void;
 };
 
-/**
- * Monthly spend, recorded months behind and projected months ahead.
- *
- * The two series are stacked so the current month reads as one bar: what has
- * been recorded so far sits under what is still expected. Every other month
- * only ever has one of the two, so the stack is invisible there.
- */
 export function SpendTrendChart({
   points,
   isLoading,
@@ -179,12 +169,7 @@ export function SpendTrendChart({
   );
 }
 
-/**
- * The recorded segment is the bottom of the stack. It gets the rounded
- * data-end only when nothing is projected above it; otherwise the projected
- * segment is the data-end and this one must stay square so the join is
- * seamless.
- */
+/** Round the top only when no projected bar stacks above it, keeping the join seamless. */
 function RecordedBar(props: RectangleProps & { payload?: SpendTrendPoint }) {
   const rounded = (props.payload?.projectedCents ?? 0) === 0;
 
@@ -280,7 +265,6 @@ function SpendTooltip({ active, payload }: SpendTooltipProps) {
   );
 }
 
-/** Screen-reader table so every plotted value is reachable without hover. */
 function SpendTable({ points }: { points: SpendTrendPoint[] }) {
   return (
     <table className="sr-only">

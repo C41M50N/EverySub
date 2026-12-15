@@ -8,10 +8,6 @@ import {
   type EmailDeliveryStatus,
 } from '@/lib/db/notification-schema';
 
-// Resend reports what happened to an accepted email through Svix-signed
-// webhooks. Only delivery events matter here; opens and clicks are never
-// used, and tracking stays off.
-
 type ResendEmailEvent = {
   type: string;
   created_at?: string;
@@ -22,15 +18,9 @@ type ResendEmailEvent = {
   };
 };
 
-/**
- * How long an unmatched event for a scheduled notification email is retried.
- * Resend can report on an email before its ID is saved: the send returns,
- * then the outcome commits a moment later, or after a crashed attempt is
- * retried with the same idempotency key.
- */
+// Resend can deliver a webhook before recordOutcome commits providerMessageId (or before a crashed attempt retries with the same idempotency key).
 const UNMATCHED_RETRY_WINDOW_MS = 15 * 60_000;
 
-/** Whether Resend should redeliver an event that matched no saved email yet. */
 function shouldRedeliverUnmatched(event: ResendEmailEvent, now: Date): boolean {
   const kind = event.data?.tags?.notification;
   const createdAt = event.created_at ? Date.parse(event.created_at) : Number.NaN;
@@ -60,7 +50,6 @@ const REJECTION_MESSAGES: Partial<Record<EmailDeliveryStatus, string>> = {
   complained: 'A notification email was marked as spam.',
 };
 
-/** Maps a Resend event to a delivery status, or null for events that don't affect delivery. */
 export function toEmailDeliveryStatus(event: ResendEmailEvent): EmailDeliveryStatus | null {
   switch (event.type) {
     case 'email.sent':
@@ -83,13 +72,8 @@ export function toEmailDeliveryStatus(event: ResendEmailEvent): EmailDeliverySta
   }
 }
 
-/** `redeliver` asks Resend to send the event again later. */
 export type ResendEventOutcome = 'duplicate' | 'ignored' | 'updated' | 'redeliver';
 
-/**
- * Applies one verified Resend event to the email delivery it describes.
- * Redelivered events are ignored by their Svix message ID.
- */
 export async function handleResendEvent(
   messageId: string,
   event: ResendEmailEvent,
@@ -143,8 +127,6 @@ export async function handleResendEvent(
     const rejection = REJECTION_MESSAGES[status];
 
     if (rejection) {
-      // Stop emailing an address that permanently rejects mail. Other
-      // destinations keep working.
       await tx
         .update(notificationDestinationTable)
         .set({

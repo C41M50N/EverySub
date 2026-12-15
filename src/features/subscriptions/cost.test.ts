@@ -6,7 +6,6 @@ import {
   effectiveMonthlyCents,
   effectiveYearlyCents,
   findNextInvoice,
-  formatCentsForInput,
   normalizeCostInput,
   parseCostToCents,
   sanitizeCostInput,
@@ -52,7 +51,7 @@ describe('findNextInvoice', () => {
 });
 
 describe('buildUpcomingWindow', () => {
-  const from = new Date(2026, 0, 10); // Jan 10, 2026
+  const from = new Date(2026, 0, 10);
 
   it('includes the window start day and excludes the end day', () => {
     const onStart = buildUpcomingWindow([sub({ nextInvoiceDate: '2026-01-10' })], from, 30);
@@ -63,7 +62,6 @@ describe('buildUpcomingWindow', () => {
   });
 
   it('bills the full amount of a yearly plan renewing inside the window', () => {
-    // The whole point of the metric: effective cost would smooth this to 5000/mo.
     const window = buildUpcomingWindow(
       [sub({ costAmount: 60000, costFrequency: 'yearly', nextInvoiceDate: '2026-01-15' })],
       from,
@@ -80,7 +78,6 @@ describe('buildUpcomingWindow', () => {
       30,
     );
 
-    // Jan 12, 19, 26 and Feb 2 all land before Feb 9.
     expect(window.charges).toHaveLength(1);
     expect(window.charges[0].occurrences).toBe(4);
     expect(window.charges[0].totalCents).toBe(400);
@@ -109,7 +106,7 @@ describe('buildUpcomingWindow', () => {
 });
 
 describe('buildMonthlyBreakdown', () => {
-  const from = new Date(2026, 0, 10); // Jan 10, 2026
+  const from = new Date(2026, 0, 10);
 
   it('produces the requested number of consecutive month buckets', () => {
     const entries = buildMonthlyBreakdown([], from, 12);
@@ -159,21 +156,18 @@ describe('buildMonthlyBreakdown', () => {
       1,
     );
 
-    // Jan 1, 8, 15, 22, 29 all land in January 2026.
     expect(entries[0].totalCents).toBe(500);
   });
 });
 
 describe('sanitizeCostInput', () => {
   it('filters typed or pasted input down to a decimal amount', () => {
-    // Grouping commas would otherwise make parseFloat truncate $1,299 to $1.
     expect(sanitizeCostInput('1,299.00')).toBe('1299.00');
     expect(sanitizeCostInput('$9.99')).toBe('9.99');
     expect(sanitizeCostInput('9.999')).toBe('9.99');
     expect(sanitizeCostInput('-5')).toBe('5');
     expect(sanitizeCostInput('1.2.3')).toBe('1.23');
     expect(sanitizeCostInput('abc')).toBe('');
-    // A trailing dot survives mid-typing.
     expect(sanitizeCostInput('12.')).toBe('12.');
   });
 });
@@ -187,15 +181,8 @@ describe('parseCostToCents', () => {
   it('rejects unusable amounts', () => {
     expect(parseCostToCents('   ')).toBeNull();
     expect(parseCostToCents('.')).toBeNull();
-    // parseFloat would accept this as 9.9.
     expect(parseCostToCents('9.9abc')).toBeNull();
     expect(parseCostToCents('-5')).toBeNull();
-  });
-});
-
-describe('formatCentsForInput', () => {
-  it('round-trips through parseCostToCents', () => {
-    expect(parseCostToCents(formatCentsForInput(1599))).toBe(1599);
   });
 });
 

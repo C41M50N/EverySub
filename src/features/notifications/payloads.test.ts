@@ -94,7 +94,6 @@ function overview(
   });
 }
 
-/** One deleted subscription's invoice last month, then one recorded and one projected item. */
 function smallOverview() {
   return overview(
     [
@@ -111,7 +110,6 @@ function smallOverview() {
   );
 }
 
-/** Every format a destination can receive, as text. */
 async function renderEverywhere(content: NotificationContent) {
   const email = await renderNotificationEmail(content, { manageUrl: 'https://everysub.example/settings' });
 
@@ -427,7 +425,6 @@ describe('Discord message', () => {
     }
   }
 
-  /** Items spread across many collections, with names long enough to overflow a message. */
   function manyItems<TItem extends { collectionId: string }>(count: number, build: (index: number) => TItem) {
     const items = Array.from({ length: count }, (_, index) => build(index));
     const names = new Map(items.map((item) => [item.collectionId, `Collection ${item.collectionId}`]));
@@ -503,7 +500,6 @@ describe('Discord message', () => {
 
 describe('content', () => {
   it('groups by collection name, then sorts items by date and name', () => {
-    // Collection IDs, insertion order, and item names all disagree with the expected order.
     const content = reminder(
       [
         reminderItem({ subscriptionId: 'ci', collectionId: 'c-1', name: 'Shipyard CI', amountCents: 2900 }),

@@ -15,7 +15,6 @@ import {
   pluralize,
 } from '@/features/notifications/format';
 
-// Discord's documented embed limits.
 export const DISCORD_LIMITS = {
   embedTotal: 6000,
   description: 4096,
@@ -43,7 +42,6 @@ export type DiscordMessage = {
   embeds: DiscordEmbed[];
 };
 
-/** Escapes Discord markdown in user-provided text and keeps it on one line. */
 export function escapeDiscordText(text: string): string {
   return text.replace(/\s+/g, ' ').replace(/([\\*_~`|>#[\]()-])/g, '\\$1');
 }
@@ -54,7 +52,6 @@ function truncate(text: string, limit: number): string {
 
 type FieldSource = { name: string; lines: string[] };
 
-/** Builds a field showing as many lines as fit, then a count of the rest. */
 function buildField(source: FieldSource, maxLines: number): DiscordField {
   const name = truncate(source.name, DISCORD_LIMITS.fieldName);
   const shown: string[] = [];
@@ -108,11 +105,7 @@ function buildEmbeds(sources: EmbedSource[], maxLines: number, maxFields: number
   });
 }
 
-/**
- * Lays out embeds within Discord's limits. Long lists show fewer lines per
- * collection, then fewer collections, rather than splitting the notification
- * across several messages. Counts and totals always cover every item.
- */
+/** Shrinks lines per field, then fields, to stay in one Discord message rather than splitting across messages. */
 function fitEmbeds(sources: EmbedSource[]): DiscordEmbed[] {
   const lineCaps = [Infinity, 20, 12, 8, 5, 3, 1];
   const fieldCaps = [DISCORD_LIMITS.fieldsPerEmbed - 1, 12, 6, 3, 1];

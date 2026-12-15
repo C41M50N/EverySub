@@ -29,7 +29,6 @@ type SetCategoryDialogProps = {
   onCategorized?: () => void;
 };
 
-/** The category every subscription already shares, if there is one. */
 function getSharedCategoryId(subscriptions: SubscriptionRecord[]) {
   const [first, ...rest] = subscriptions;
   const categoryId = first?.categoryId ?? null;
@@ -102,7 +101,6 @@ function SetCategoryForm({
       return;
     }
 
-    // Nothing changed: close without hitting the server.
     if (
       subscriptions.every(
         (subscription) => subscription.categoryId === categoryId,

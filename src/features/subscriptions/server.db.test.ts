@@ -123,7 +123,6 @@ it("rejects a bulk action that includes another user's subscription and changes 
     SUBSCRIPTIONS_CHANGED,
   );
 
-  // Neither Bob's rows nor Alice's own half of each request moved.
   expect(await allSubscriptions()).toEqual(before);
 });
 
@@ -212,7 +211,6 @@ it('moves subscriptions with their categories by name and leaves recorded invoic
     .where(eq(categoryTable.collectionId, work.id));
   const workGaming = workCategories.filter((category) => category.name.toLowerCase() === 'gaming');
 
-  // "Gaming" was created once, in its source casing; "Streaming" reused the existing "streaming".
   expect(workGaming).toEqual([{ id: expect.any(String), name: 'Gaming' }]);
   expect(workCategories.filter((category) => category.name.toLowerCase() === 'streaming')).toEqual([
     { id: workStreaming.id, name: 'streaming' },
@@ -233,7 +231,6 @@ it('moves subscriptions with their categories by name and leaves recorded invoic
     { name: 'Xbox', collectionId: work.id, categoryId: workGaming[0].id },
   ]);
 
-  // Recorded history stays in the collection it was recorded in.
   const [invoiceAfter] = await db
     .select()
     .from(subscriptionInvoiceTable)
@@ -276,7 +273,6 @@ it('imports into existing categories by name, keeps deactivation times, and save
     { name: 'Notes', categoryId: null },
   ]);
 
-  // The second item fails after the first item's new category was resolved.
   await expect(
     importMySubscriptions({
       userId,

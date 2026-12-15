@@ -13,11 +13,6 @@ export type RecordDueInvoicesResult = {
   invoicesCreated: number;
 };
 
-/**
- * Records an invoice snapshot for every scheduled charge that has come due, in
- * each user's own time zone, and advances the schedules past them. One shared
- * job covers every user; pass `userId` to process a single user on demand.
- */
 export async function recordDueInvoices(
   options: { now?: Date; userId?: string } = {},
 ): Promise<RecordDueInvoicesResult> {

@@ -5,8 +5,6 @@ import { generateId } from '@/lib/data-utils';
 import { user } from '@/lib/db/auth-schema';
 import { collectionTable } from '@/lib/db/collection-schema';
 
-// Enforces that a single collection cannot have two categories with the same
-// name, compared case-insensitively. Names are only unique per collection.
 export const CATEGORY_NAME_UNIQUE_CONSTRAINT = 'categories_collection_name_unique';
 
 export const categoryTable = pgTable(
@@ -27,15 +25,11 @@ export const categoryTable = pgTable(
       .notNull(),
   },
   (table) => [
-    // All categories for this user in this collection
     index('categories_user_collection_idx').on(table.userId, table.collectionId),
 
-    // A collection's category names must be unique (scoped per collection).
-    // Uses lower(name) so uniqueness is case-insensitive ("Streaming" == "streaming").
     uniqueIndex(CATEGORY_NAME_UNIQUE_CONSTRAINT).on(table.collectionId, sql`lower(${table.name})`),
 
     // Prevent assigning a category to another user's collection.
-    // The (userId, collectionId) pair must match a collection owned by that same user.
     foreignKey({
       name: 'categories_user_collection_fk',
       columns: [table.userId, table.collectionId],

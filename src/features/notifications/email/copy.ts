@@ -6,8 +6,7 @@ import type {
 } from '@/features/notifications/content';
 import { formatMonth, formatMonthName, formatUsd, formatWeekdayDate, pluralize } from '@/features/notifications/format';
 
-// Wording shared by the HTML and plain-text emails. Every line says "expected"
-// or "recorded" so nothing reads as a confirmed payment.
+// Always say "expected" or "recorded" so email copy never reads as a confirmed payment.
 
 const TEST_SUBJECT_PREFIX = '[Test] ';
 
@@ -87,11 +86,6 @@ export function getSentForLine(content: ReminderContent | OverviewContent): stri
 export const RECORDED_TAG = 'Recorded';
 export const PROJECTED_TAG = 'Projected';
 
-/**
- * The secondary line for an overview item: its category, as recorded on the
- * invoice for recorded items, plus whether a new-month item is recorded or
- * projected.
- */
 export function getOverviewItemDetail(item: RecordedInvoiceItem | NewMonthItem, showSource: boolean): string {
   return showSource ? `${item.source === 'recorded' ? RECORDED_TAG : PROJECTED_TAG} · ${item.category}` : item.category;
 }

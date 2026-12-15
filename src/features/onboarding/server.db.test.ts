@@ -44,7 +44,6 @@ it('sets an account up once, however often or concurrently it is asked', async (
   const collections = await db.select().from(collectionTable).where(eq(collectionTable.userId, userId));
   expect(collections).toMatchObject([{ id: first.collectionId, name: 'Personal' }]);
 
-  // A later visit from another browser keeps the user's categories and time zone as they are.
   await db.delete(categoryTable).where(eq(categoryTable.name, 'Health'));
   await expect(setUpMyAccount({ userId, timeZone: 'Europe/London' })).resolves.toEqual(first);
 
@@ -55,7 +54,6 @@ it('sets an account up once, however often or concurrently it is asked', async (
 
 it('leaves an account that already tracks subscriptions out of onboarding and the reminder invitation', async () => {
   const { id: userId } = await seedUser();
-  // Subscriptions saved before onboarding existed, with no onboarding row.
   const [household] = await db.insert(collectionTable).values({ userId, name: 'Household' }).returning();
   await db.insert(subscriptionTable).values({
     userId,

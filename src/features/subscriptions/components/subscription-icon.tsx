@@ -13,9 +13,7 @@ const sizeStyles = {
 } as const;
 
 type SubscriptionIconProps = {
-  /** Domain stored on the subscription (iconRef), e.g. "netflix.com". */
   domain: string;
-  /** Subscription name, used for the initials fallback and alt text. */
   name: string;
   size?: keyof typeof sizeStyles;
   className?: string;

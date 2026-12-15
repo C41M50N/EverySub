@@ -28,7 +28,6 @@ const LABEL_CLASS =
 const VALUE_CLASS =
   'font-heading text-3xl font-semibold tracking-tight tabular-nums';
 
-/** A figure with nothing behind it yet, in onboarding's preview. */
 const PENDING_CARD_CLASS =
   'border border-dashed border-foreground/15 bg-transparent shadow-none ring-0';
 
@@ -37,23 +36,16 @@ const PENDING_VALUE_CLASS = 'text-muted-foreground/55';
 type DashboardMetricsProps = {
   subscriptions: SubscriptionRecord[];
   projectedInvoices: ProjectedInvoice[];
-  /** Recorded invoices already narrowed to the current calendar month. */
   recordedThisMonth: RecordedInvoice[];
   historyLoading: boolean;
   historyError: boolean;
   onRetryHistory: () => void;
   now: Date;
-  /**
-   * Onboarding's preview of the dashboard: figures with nothing behind them
-   * yet look unfilled, amounts count up as subscriptions are added, and the
-   * monthly cost shows what the last addition added to it.
-   */
   preview?: boolean;
 };
 
 type MoneyProps = {
   cents: number;
-  /** A value on its way to `cents` while counting up. */
   displayCents?: number;
   className?: string;
 };
@@ -73,13 +65,6 @@ function pluralize(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-/**
- * The four headline figures for a collection.
- *
- * Monthly cost is the smoothed average, so it answers "what does this cost
- * me?"; the two schedule cards answer "what actually leaves my account?" and
- * deliberately disagree with it when an annual plan renews.
- */
 export function DashboardMetrics({
   subscriptions,
   projectedInvoices,

@@ -6,12 +6,6 @@ function easeOutCubic(progress: number): number {
   return 1 - (1 - progress) ** 3;
 }
 
-/**
- * Animates a whole number toward `target` whenever it changes, starting from
- * whatever is on screen, so an interrupted count picks up where it was. The
- * first value shows as is. Jumps straight to the target when disabled or under
- * reduced motion.
- */
 export function useCountUp(target: number, enabled: boolean): number {
   const [value, setValue] = useState(target);
   const valueRef = useRef(target);

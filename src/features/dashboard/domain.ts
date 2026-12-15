@@ -4,26 +4,15 @@ import type { InvoiceItem, ProjectedInvoice, RecordedInvoice } from '@/features/
 import { toDateKey, toMonthKey } from '@/features/invoices/domain';
 import { effectiveMonthlyCents, type CostInput } from '@/features/subscriptions/cost';
 
-/** Months of recorded history shown before the current month. */
 export const TREND_MONTHS_BEFORE = 6;
-
-/** Months of projected spend shown after the current month. */
 export const TREND_MONTHS_AFTER = 6;
-
-/** Days ahead covered by the dashboard's upcoming invoice list. */
 export const UPCOMING_LIST_DAYS = 14;
-
-/** Rows shown in the recently recorded list. */
 export const RECENT_LIST_LIMIT = 8;
-
 export const UNCATEGORIZED_LABEL = 'Uncategorized';
 
 export type SpendTrendPoint = {
-  /** yyyy-MM */
   monthKey: string;
-  /** Short axis label, e.g. "Mar" or "Jan ’27". */
   label: string;
-  /** Full label for tooltips and the table view, e.g. "March 2026". */
   longLabel: string;
   recordedCents: number;
   projectedCents: number;
@@ -31,11 +20,8 @@ export type SpendTrendPoint = {
 };
 
 /**
- * Inclusive-start, exclusive-end date range of recorded history the trend
- * needs: the past months plus the current month to date.
- *
- * The current month is included so the same request feeds the "Recorded this
- * month" card and the recent-activity list without a second query.
+ * Half-open `[startDate, endDate)` range through the current month, shared
+ * across the trend chart, "Recorded this month", and recent activity.
  */
 export function getRecordedTrendRange(now: Date = new Date()): {
   startDate: string;
@@ -56,16 +42,8 @@ function monthLabel(date: Date, isFirst: boolean): string {
 }
 
 /**
- * Buckets recorded and projected invoices into one bar per month around now.
- *
- * Past months only ever carry recorded spend and future months only projected
- * spend. The current month is the seam: recorded invoices to date plus
- * projections for the rest of the month. The invoice processor advances each
- * subscription's next invoice date past everything it records, so the two
- * halves never double count.
- *
- * Every month in the window is present, zero-filled, so the chart's x axis is
- * stable regardless of data.
+ * Recorded and projected spend in the current month don't double-count because
+ * the invoice processor advances `nextInvoiceDate` past everything it records.
  */
 export function buildSpendTrend(
   recorded: RecordedInvoice[],
@@ -120,20 +98,11 @@ export type CategoryBreakdownInput = CostInput & {
 
 export type CategoryShare = {
   category: string;
-  /** Effective monthly cost of the category's subscriptions, in cents. */
   monthlyCents: number;
-  /** Number of subscriptions in the category. */
   count: number;
-  /** Fraction of the collection's total effective monthly cost, 0..1. */
   share: number;
 };
 
-/**
- * Groups subscriptions by category and ranks them by effective monthly cost.
- *
- * Uses the smoothed monthly figure rather than projected cash so the ranking
- * does not lurch when an annual plan happens to renew this month.
- */
 export function buildCategoryBreakdown(subscriptions: CategoryBreakdownInput[]): CategoryShare[] {
   const byCategory = new Map<string, { monthlyCents: number; count: number }>();
   let totalCents = 0;
@@ -159,24 +128,18 @@ export function buildCategoryBreakdown(subscriptions: CategoryBreakdownInput[]):
     .sort((a, b) => b.monthlyCents - a.monthlyCents || a.category.localeCompare(b.category));
 }
 
-/** Distinct named categories in use, ignoring Uncategorized. */
 export function countCategories(subscriptions: { category: string | null }[]): number {
   return new Set(subscriptions.flatMap((subscription) => (subscription.category ? [subscription.category] : []))).size;
 }
 
-/** Recorded invoices with a date in the same calendar month as `now`. */
 export function invoicesInCurrentMonth<T extends InvoiceItem>(invoices: T[], now: Date = new Date()): T[] {
   const monthKey = toMonthKey(now);
 
   return invoices.filter((invoice) => invoice.date.startsWith(monthKey));
 }
 
-/** Most slices the category donut draws, counting the "Other" slice. */
 export const CATEGORY_SLICE_CAP = 10;
-
-/** Categories below this share of monthly cost fold into "Other" regardless of count. */
 export const CATEGORY_MIN_SHARE = 0.02;
-
 export const OTHER_CATEGORY_LABEL = 'Other';
 
 export type CategorySlice = CategoryShare &
@@ -188,7 +151,6 @@ export type CategorySlice = CategoryShare &
       }
     | {
         kind: 'other';
-        /** The categories this slice absorbed, still ranked. */
         folded: CategoryShare[];
       }
   );
@@ -198,14 +160,6 @@ export type FoldCategoryOptions = {
   minShare?: number;
 };
 
-/**
- * Folds a ranked breakdown into at most `maxSlices` slices for the donut.
- *
- * Categories under `minShare` always fold into "Other": a sliver too thin to
- * see earns nothing from its own color. If the survivors still exceed the cap,
- * the last slot becomes "Other" so the ranking stays intact from the top. When
- * nothing costs anything, shares are all zero and only the cap applies.
- */
 export function foldCategoryShares(
   entries: CategoryShare[],
   { maxSlices = CATEGORY_SLICE_CAP, minShare = CATEGORY_MIN_SHARE }: FoldCategoryOptions = {},

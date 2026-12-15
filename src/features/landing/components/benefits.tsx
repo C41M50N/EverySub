@@ -75,9 +75,6 @@ export function Benefits() {
           can see what you’re committed to and what’s next.
         </p>
       </div>
-      {/* One column on phones. Tablets pair the calendar and reminders and
-          let the wider cards span the row. Desktop columns give the 680px and
-          424px cards of the design. */}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[424fr_240fr_424fr]">
         <TotalsCard />
         <div className="flex h-115 flex-col gap-7 overflow-clip rounded-[22px] bg-surface px-6 pt-8 sm:px-8 sm:pt-9 md:h-125 xl:h-115">

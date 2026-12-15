@@ -34,7 +34,6 @@ import { UserFacingError } from '@/lib/errors';
 
 export type SmartImportStatus = {
   configured: boolean;
-  /** Null when smart import isn't configured. */
   usage: SmartImportUsage | null;
 };
 
@@ -48,7 +47,6 @@ export type SmartImportResponse =
 
 const SMART_IMPORT_FAILED_MESSAGE = 'Smart import failed. Try again.';
 
-// Usage limits are skipped in development so the agent can be iterated on.
 function areUsageLimitsEnforced(): boolean {
   return !import.meta.env.DEV;
 }
@@ -81,14 +79,10 @@ export async function getMySmartImportStatus(userId: string): Promise<SmartImpor
   return { configured: true, usage: evaluateSmartImportUsage(runs, now) };
 }
 
-/**
- * Checks the usage limits and records a `started` run in one transaction. A
- * per-user advisory lock serializes the check, and allowing one run at a time
- * keeps parallel requests from all passing the success limit.
- */
 async function startSmartImportRun(userId: string, metadata: SmartImportUsageMetadata): Promise<string> {
   return db.transaction(async (tx) => {
     if (areUsageLimitsEnforced()) {
+      // Serialize per user and allow only one in-flight run so parallel requests can't all pass the success limit before any finishes.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ai_usage:smart_import:${userId}`}))`);
 
       const now = new Date();
@@ -182,11 +176,7 @@ function describeFailure(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 500);
 }
 
-/**
- * Finds subscriptions in uploaded statements, receipts, or screenshots. Files
- * are held in memory for this request only. Nothing here logs file contents or
- * agent output.
- */
+/** Never persist uploaded files or log file contents or agent output. */
 export async function runMySmartImport(input: {
   userId: string;
   collectionId: string;

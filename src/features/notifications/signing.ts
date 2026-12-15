@@ -9,21 +9,16 @@ import type { RetiredSigningSecret } from '@/lib/db/notification-schema';
 const SECRET_PREFIX = 'whsec_';
 const SIGNATURE_VERSION = 'v1';
 
-/** How far a signed timestamp may drift from the receiver's clock. */
 export const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
-/** How long a rotated-out secret keeps signing requests. */
 export const RETIRED_SECRET_GRACE_MS = 24 * 60 * 60 * 1000;
 
-/** Caps how many signatures a request carries after rapid rotations. */
 const MAX_RETIRED_SECRETS = 5;
 
-/** Retired secrets that still sign requests at `now`. */
 export function getUnexpiredSecrets(retired: RetiredSigningSecret[], now: Date): RetiredSigningSecret[] {
   return retired.filter((entry) => Date.parse(entry.expiresAt) > now.getTime());
 }
 
-/** Adds the outgoing secret to the retired list, dropping any that expired. */
 export function retireSecret(retired: RetiredSigningSecret[], outgoing: string, now: Date): RetiredSigningSecret[] {
   return [
     ...getUnexpiredSecrets(retired, now),
@@ -41,16 +36,12 @@ function secretKey(secret: string): Buffer {
   return Buffer.from(encoded, 'base64');
 }
 
-export function computeSignature(input: { id: string; timestamp: number; body: string; secret: string }): string {
+function computeSignature(input: { id: string; timestamp: number; body: string; secret: string }): string {
   return createHmac('sha256', secretKey(input.secret))
     .update(`${input.id}.${input.timestamp}.${input.body}`)
     .digest('base64');
 }
 
-/**
- * Headers for a signed request. Each secret adds a signature, so a receiver
- * holding the current secret or any still-valid rotated-out one can verify it.
- */
 export function buildSignatureHeaders(input: {
   id: string;
   timestamp: number;
@@ -71,7 +62,6 @@ export function buildSignatureHeaders(input: {
 
 export type SignatureCheck = { ok: true } | { ok: false; reason: 'missing' | 'expired' | 'mismatch' };
 
-/** Verifies a Standard Webhooks signature against the raw request body. */
 export function verifySignature(input: {
   id: string | null;
   timestamp: string | null;

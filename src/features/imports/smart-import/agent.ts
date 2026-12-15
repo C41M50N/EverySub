@@ -8,10 +8,8 @@ import { SMART_IMPORT_MAX_ITEMS, smartImportOutputSchema } from '@/features/impo
 
 export const SMART_IMPORT_MODEL_ID = 'gpt-6-sol';
 
-/** The whole run, including web searches, must finish within this time. */
 export const SMART_IMPORT_TIMEOUT_MS = 5 * 60 * 1000;
 
-/** Caps OpenAI's built-in tool calls, which are all web searches here. */
 const MAX_WEB_SEARCHES = 20;
 
 /** USD per 1M tokens. Web search calls are billed separately and aren't included. */
@@ -94,10 +92,6 @@ function describeContext(input: { categories: string[]; today: string }): string
   return `Today is ${input.today}.\n${categories}\nFind the subscriptions in the attached files.`;
 }
 
-/**
- * Runs the smart import agent once. Web search runs inside the provider call,
- * so the run completes in a single step.
- */
 export async function runSmartImportAgent(input: {
   files: SmartImportAgentFile[];
   categories: string[];
@@ -126,6 +120,7 @@ export async function runSmartImportAgent(input: {
     ],
     output: Output.object({ schema: smartImportOutputSchema, name: 'subscriptions' }),
     reasoning: 'medium',
+    // OpenAI executes web_search server-side, so no multi-step tool loop is needed.
     tools: {
       web_search: openai.tools.webSearch({
         searchContextSize: 'low',
@@ -142,10 +137,6 @@ export async function runSmartImportAgent(input: {
   });
 }
 
-/**
- * Token usage of a run that failed after the model responded, such as output
- * that didn't match the schema. Those tokens are still billed.
- */
 export function getFailedRunUsage(
   error: unknown,
 ): { inputTokens: number; outputTokens: number; costUsd: number } | null {

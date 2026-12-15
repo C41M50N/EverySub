@@ -27,18 +27,11 @@ import {
 import type { SubscriptionRecord } from '@/features/subscriptions/queries';
 
 type QuickAddCardProps = {
-  /** The collection's subscriptions, so services already tracked show as added. */
   subscriptions: SubscriptionRecord[];
   onAddService: (service: PopularService, trigger: HTMLElement) => void;
-  /** Opens the form by hand, with a name to start from if one was searched. */
   onAddByHand: (name: string, trigger: HTMLElement) => void;
 };
 
-/**
- * Adds a service someone already knows they pay for, starting from its name
- * and logo. Services already tracked stay listed with what they cost, so each
- * addition is confirmed in place.
- */
 export function QuickAddCard({
   subscriptions,
   onAddService,
@@ -175,18 +168,12 @@ export function QuickAddCard({
 type QuickAddRowProps = {
   icon: React.ReactNode;
   name: string;
-  /** Names the button while it still adds something. */
   addLabel: string;
   detail: string;
-  /** The subscription already tracking this, which turns the row into a confirmation. */
   tracked: Pick<SubscriptionRecord, 'costAmount' | 'costFrequency'> | undefined;
   onAdd: (trigger: HTMLElement) => void;
 };
 
-/**
- * One service in the list. It stays the same button once added, so focus can
- * return to it when the form that added it closes.
- */
 function QuickAddRow({
   icon,
   name,
@@ -195,6 +182,7 @@ function QuickAddRow({
   tracked,
   onAdd,
 }: QuickAddRowProps) {
+  // Stays an aria-disabled button when tracked so focus returns here after the form closes.
   return (
     <button
       type="button"

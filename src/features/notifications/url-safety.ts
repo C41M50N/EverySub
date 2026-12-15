@@ -1,15 +1,10 @@
-// Webhook URLs are user input that the server will request, so they must not
-// reach private, loopback, or otherwise internal addresses. URL checks run
-// when a destination is saved; address checks run again on every request
-// against the addresses DNS returns, and the connection is pinned to them.
-// Runs in the browser too, for instant form feedback, so it avoids Node APIs.
+// Shared with browser form validation, so this module avoids Node APIs (e.g. node:net).
 
 export const MAX_WEBHOOK_URL_LENGTH = 2048;
 
 const DISCORD_HOSTS = new Set(['discord.com', 'discordapp.com', 'ptb.discord.com', 'canary.discord.com']);
 const DISCORD_WEBHOOK_PATH = /^\/api(?:\/v\d+)?\/webhooks\/\d+\/[\w-]+\/?$/;
 
-// Names that only resolve inside a private network.
 const INTERNAL_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.lan', '.home.arpa', '.intranet', '.corp'];
 
 export type WebhookUrlCheck = { ok: true; url: URL } | { ok: false; message: string };
@@ -67,7 +62,6 @@ export function checkWebhookUrl(raw: string, type: 'webhook' | 'discord'): Webho
   return { ok: true, url };
 }
 
-/** Hides a webhook URL's secret parts for display, e.g. "discord.com/api/webhooks/…/••••a1b2". */
 export function maskWebhookUrl(raw: string): string {
   try {
     const url = new URL(raw);
@@ -205,7 +199,6 @@ function isPublicIPv6(address: string): boolean {
   );
 }
 
-/** 4 or 6 for an IP address literal, 0 for anything else. */
 export function getIpVersion(address: string): 0 | 4 | 6 {
   const normalized = unbracket(address);
 
@@ -216,7 +209,6 @@ export function getIpVersion(address: string): 0 | 4 | 6 {
   return normalized.includes(':') && parseIPv6(normalized.toLowerCase()) ? 6 : 0;
 }
 
-/** Whether an IP address is safe for the server to connect to. */
 export function isPublicAddress(address: string): boolean {
   const normalized = unbracket(address);
 

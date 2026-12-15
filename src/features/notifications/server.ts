@@ -29,17 +29,13 @@ import {
 import { subscriptionTable } from '@/lib/db/subscription-schema';
 import { UserFacingError } from '@/lib/errors';
 
-/** Minimum time between test sends to one destination. */
 const TEST_COOLDOWN_MS = 10_000;
 
 type Destination = typeof notificationDestinationTable.$inferSelect;
 
 export type DestinationHealth =
-  /** Active, but nothing has been sent yet. */
   | 'ready'
-  /** The latest delivery succeeded. */
   | 'healthy'
-  /** The latest delivery failed and will be retried. */
   | 'failing'
   /** Paused by the user. */
   | 'paused'
@@ -61,12 +57,10 @@ export type DestinationSummary = {
   paused: boolean;
   pauseReason: NotificationPauseReason | null;
   health: DestinationHealth;
-  /** A sentence describing the health, for the settings list and alerts. */
   healthMessage: string;
   lastSuccessAt: Date | null;
   lastFailureAt: Date | null;
   lastFailureMessage: string | null;
-  /** The latest email's provider status, which separates "accepted" from "delivered". */
   latestEmail: { status: EmailDeliveryStatus; at: Date } | null;
   previousSecretExpiresAt: Date | null;
   routes: DestinationRouteSummary[];
@@ -118,7 +112,6 @@ function describeHealth(
   return { health: 'ready', message: 'Nothing has been sent yet.' };
 }
 
-/** When the last still-valid retired signing secret stops signing requests. */
 function latestExpiry(retired: Destination['retiredSigningSecrets']): Date | null {
   const expiries = getUnexpiredSecrets(retired, new Date()).map((entry) => Date.parse(entry.expiresAt));
 
@@ -234,7 +227,6 @@ export async function listMyDestinations(userId: string) {
   );
 }
 
-/** Everything the account notification settings page shows. */
 export async function getMyNotificationSettings(userId: string) {
   const [schedule, account, destinations, email] = await Promise.all([
     getSchedule(userId),
@@ -246,7 +238,6 @@ export async function getMyNotificationSettings(userId: string) {
   return { schedule, account, email, destinations };
 }
 
-/** Saves the user's time zone and reminder lead time. */
 export async function saveMySchedule(input: { userId: string; timeZone: string; reminderLeadDays: number }) {
   const timeZone = normalizeTimeZone(input.timeZone);
 
@@ -275,10 +266,6 @@ export async function saveMySchedule(input: { userId: string; timeZone: string; 
   return settings;
 }
 
-/**
- * Validates a webhook URL and confirms its host resolves only to public
- * addresses. Delivery checks again on every request.
- */
 async function validateWebhookUrl(raw: string, type: 'webhook' | 'discord'): Promise<string> {
   const check = checkWebhookUrl(raw, type);
 
@@ -333,7 +320,6 @@ export async function createMyWebhookDestination(input: {
     .values({ userId: input.userId, type: input.type, name: input.name, webhookUrl, signingSecret })
     .returning({ id: notificationDestinationTable.id });
 
-  // The signing secret is shown once, right after creation or rotation.
   return { destinationId: destination.id, signingSecret };
 }
 
@@ -376,8 +362,6 @@ export async function updateMyDestination(input: {
 export async function setMyDestinationPaused(input: { userId: string; destinationId: string; paused: boolean }) {
   const destination = await getOwnedDestination(input.userId, input.destinationId);
 
-  // Resuming starts with a clean failure count. Missed notifications are not
-  // replayed; only those still within their catch-up window may go out.
   await db
     .update(notificationDestinationTable)
     .set(
@@ -388,11 +372,6 @@ export async function setMyDestinationPaused(input: { userId: string; destinatio
     .where(eq(notificationDestinationTable.id, destination.id));
 }
 
-/**
- * Replaces a generic webhook's signing secret. Every rotated-out secret keeps
- * signing requests for a grace period, so an active receiver doesn't break
- * while it's updated, even if the secret is rotated again in the meantime.
- */
 export async function rotateMySigningSecret(input: { userId: string; destinationId: string }) {
   // Rotations are serialized so each one retires the secret it replaces.
   return db.transaction(async (tx) => {
@@ -432,7 +411,6 @@ export async function rotateMySigningSecret(input: { userId: string; destination
   });
 }
 
-/** Deletes a destination and every route to it. Pending sends to it are dropped with it. */
 export async function deleteMyDestination(input: { userId: string; destinationId: string }) {
   const [deleted] = await db
     .delete(notificationDestinationTable)
@@ -541,7 +519,6 @@ export async function setMySubscriptionsInclusion(input: {
   });
 }
 
-/** What a collection's notification settings show: routes per destination and subscription inclusion. */
 export async function getMyCollectionNotifications(userId: string, collectionId: string) {
   const [collection] = await db
     .select({ id: collectionTable.id, name: collectionTable.name })
@@ -592,11 +569,6 @@ export async function getMyCollectionNotifications(userId: string, collectionId:
   };
 }
 
-/**
- * Turns one collection's route to a destination on or off. The first route
- * between a collection and a destination requires the inclusion review, whose
- * choices are saved in the same transaction as the route.
- */
 export async function setMyRoute(input: {
   userId: string;
   collectionId: string;

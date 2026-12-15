@@ -29,8 +29,6 @@ type SeedDataCardProps = {
   collectionId: string;
 };
 
-// Dev-only tooling for populating or emptying the current collection. Rendered
-// behind an import.meta.env.DEV gate, so it never ships in production builds.
 export function SeedDataCard({ collectionId }: SeedDataCardProps) {
   const seedSubscriptions = useSeedSubscriptions();
   const clearSubscriptions = useClearSubscriptions();

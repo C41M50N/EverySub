@@ -10,9 +10,8 @@ on:
 permissions:
   contents: read
 
-# Superseded branch runs are cancelled. Each push to main gets its own group,
-# because GitHub cancels a queued run when a newer one joins its group, and the
-# migrations job on main only checks the commits since the previous push.
+# Each push to main gets its own group: GitHub cancels queued runs in the same
+# group, and the migrations job only checks commits since the previous push.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
@@ -64,8 +63,6 @@ jobs:
         env:
           VARLOCK_ENV: test
 
-  # Production runs `bun run db:migrate` right before each deploy, so this job
-  # is the last chance to catch a migration problem before it reaches users.
   migrations:
     # Run on every pull request (including forks) as well as main and manual
     # dispatches, so PRs cannot bypass migration safety checks.

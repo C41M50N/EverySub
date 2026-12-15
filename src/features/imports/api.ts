@@ -28,14 +28,11 @@ export const getSmartImportStatus = createServerFn({ method: 'GET' })
   .middleware([requireAuthMiddleware])
   .handler(async ({ context: { auth } }) => getMySmartImportStatus(auth.userId));
 
-// The server entry rejects oversized bodies before this function parses them.
-// Expected failures come back as a result rather than a thrown error, so the
-// client can tell this function's messages apart from a proxy's error page.
+// Return expected failures as data rather than throwing so the client can distinguish server messages from proxy or platform error pages.
 export const smartImport = createServerFn({ method: 'POST' })
   .middleware([requireAuthMiddleware])
   .validator(parseSmartImportFormData)
   .handler(async ({ context: { auth }, data }): Promise<SmartImportResponse> => {
-    // Aborts when the client cancels or disconnects, which cancels the run.
     const { signal } = getRequest();
 
     try {

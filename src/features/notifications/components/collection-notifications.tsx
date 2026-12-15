@@ -60,13 +60,11 @@ import {
 
 const KINDS = notificationKindEnum.enumValues;
 
-/** A collection's notification routes and which of its subscriptions may appear. */
 export function CollectionNotifications({
   collectionId,
   guidedReminderSetup = false,
 }: {
   collectionId: string;
-  /** Keeps links back to account settings inside guided reminder setup. */
   guidedReminderSetup?: boolean;
 }) {
   const { data } = useSuspenseQuery(
@@ -134,7 +132,6 @@ function RoutesCard({
       (other) => destination.collectionRoutes[other],
     );
 
-    // The first route to a destination waits for the inclusion review.
     if (enabled && !pairIsRouted) {
       setReview({ destination, kind });
       return;
