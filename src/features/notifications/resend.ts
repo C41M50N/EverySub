@@ -41,7 +41,6 @@ function getClient(): Resend | null {
   return client;
 }
 
-/** The domain of a sender like "EverySub <notify@mail.example.com>". */
 export function getSenderDomain(from: string): string | null {
   const address = from.match(/<([^>]+)>/)?.[1] ?? from;
   const domain = address.split('@')[1]?.trim().toLowerCase();
@@ -96,11 +95,6 @@ async function checkSendingDomain(resend: Resend, senderDomain: string): Promise
   return { available: true };
 }
 
-/**
- * Whether notification emails can be sent: Resend is configured and its
- * sending domain is verified with tracking off. Cached briefly, since the
- * settings page and the scheduler both ask.
- */
 export async function getEmailAvailability(): Promise<EmailAvailability> {
   const config = getConfig();
   const resend = getClient();
@@ -143,10 +137,6 @@ const CONFIGURATION_ERRORS = new Set([
   'security_error',
 ]);
 
-/**
- * Sends one rendered notification email. The idempotency key makes a retry of
- * an identical request safe after a timeout; Resend keeps keys for 24 hours.
- */
 export async function sendNotificationEmail(input: {
   to: string;
   subject: string;
@@ -174,6 +164,7 @@ export async function sendNotificationEmail(input: {
         text: input.text,
         tags: [{ name: 'notification', value: input.kind }],
       },
+      // Resend retains idempotency keys for 24 hours.
       { idempotencyKey: input.idempotencyKey, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
     );
   } catch {

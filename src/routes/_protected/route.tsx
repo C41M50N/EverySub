@@ -3,13 +3,8 @@ import { useEffect } from 'react';
 
 import { requireSession } from '@/features/auth/require-session';
 
-/**
- * Public routes render on the server (the router default). Everything under
- * this pathless layout uses `ssr: 'data-only'`: `beforeLoad` and loaders still
- * run on the server, so the session check and its redirect to `/login` happen
- * as an HTTP response, but components render on the client only. Child routes
- * inherit this setting, so new app routes need no extra setup.
- */
+// Keep `ssr: 'data-only'` (not `false`) so `beforeLoad` still runs on the
+// server and redirects unauthenticated requests at the HTTP layer.
 export const Route = createFileRoute('/_protected')({
   ssr: 'data-only',
   beforeLoad: async ({ location }) => {

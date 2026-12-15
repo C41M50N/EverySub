@@ -102,7 +102,6 @@ function CollectionDashboard({ collectionId }: { collectionId: string }) {
   const [entryDialogShown, setEntryDialogShown] = useState(false);
   const [formPrefill, setFormPrefill] = useState<SubscriptionFormPrefill>();
   const [importFiles, setImportFiles] = useState<File[]>([]);
-  // An import adds the bulk at once, so it ends onboarding once its dialog closes.
   const finishAfterImportRef = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const entryTriggerRef = useRef<HTMLElement | null>(null);
@@ -182,8 +181,6 @@ function CollectionDashboard({ collectionId }: { collectionId: string }) {
     openCreate(name ? newSubscriptionPrefill({ name }) : undefined, trigger);
   }
 
-  // Swaps onboarding for the dashboard. The metrics are the same element in
-  // both, so a view transition glides them into place while the rest crossfades.
   function finishOnboarding() {
     const finish = () => {
       flushSync(() => setOnboardingActive(false));
@@ -295,10 +292,7 @@ function CollectionDashboard({ collectionId }: { collectionId: string }) {
                     isError={historyQuery.isError}
                     onRetry={() => void historyQuery.refetch()}
                   />
-                  {/* Side by side once each card has room for its rows. The
-                      pair stretches to the taller card so their edges line up,
-                      and on a roomy screen the lists shrink to keep the page
-                      within the window, down to a few rows. */}
+                  {/* On roomy screens, cap the pair to remaining viewport height (floor min-h-72) without stretching past content. */}
                   <div className="grid gap-6 @xl:grid-cols-2 roomy:@xl:max-h-max roomy:@xl:min-h-72 roomy:@xl:grow roomy:@xl:basis-0">
                     <InvoiceListCard
                       title="Upcoming invoices"

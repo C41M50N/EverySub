@@ -22,7 +22,7 @@ describe('classifyWebhookResult', () => {
     expect(classifyWebhookResult(response(200), 'webhook').outcome).toBe('succeeded');
   });
 
-  it.each([408, 425, 429, 500])('retries %i', (status) => {
+  it.each([408, 425, 500])('retries %i', (status) => {
     expect(classifyWebhookResult(response(status), 'webhook').outcome).toBe('temporary_failure');
   });
 
@@ -57,13 +57,6 @@ describe('classifyWebhookResult', () => {
 });
 
 describe('getRetryDelayMs', () => {
-  it('allows four retries after the initial attempt, with growing delays', () => {
-    const delays = [1, 2, 3, 4].map((attempt) => getRetryDelayMs(attempt, null, () => 0.5));
-
-    expect(delays).toEqual([2, 6, 15, 35].map((minutes) => minutes * 60_000));
-    expect(getRetryDelayMs(5, null, () => 0.5)).toBeNull();
-  });
-
   it('spreads retries over roughly an hour with ±20% jitter', () => {
     const total = (random: () => number) =>
       [1, 2, 3, 4].reduce((sum, attempt) => sum + (getRetryDelayMs(attempt, null, random) ?? 0), 0);

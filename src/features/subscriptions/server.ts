@@ -19,12 +19,8 @@ import { UserFacingError } from '@/lib/errors';
 export type Subscription = typeof subscriptionTable.$inferSelect;
 export type SubscriptionStatus = Subscription['status'];
 export type SubscriptionCostFrequency = Subscription['costFrequency'];
-// A subscription row as returned by reads: table columns plus the resolved
-// category name (null when Uncategorized).
 export type SubscriptionListItem = Subscription & { category: string | null };
 
-// Subscription rows are always read with the resolved category name joined in,
-// so consumers get both the `categoryId` link and a display-ready `category`.
 const subscriptionSelection = {
   ...getTableColumns(subscriptionTable),
   category: categoryTable.name,
@@ -144,7 +140,6 @@ export async function updateMySubscription(input: {
       throw new Error('Subscription not found');
     }
 
-    // A non-null category must belong to the subscription's collection.
     if (input.categoryId) {
       await assertCategoryInCollection(input.userId, current.collectionId, input.categoryId, tx);
     }
@@ -180,10 +175,6 @@ export async function updateMySubscription(input: {
   });
 }
 
-/**
- * Writes reviewed import items into one collection, all or nothing. Category
- * names are resolved in the collection, creating the ones that don't exist.
- */
 export async function importMySubscriptions(input: {
   userId: string;
   collectionId: string;
@@ -246,9 +237,6 @@ function assertDevOnly() {
   }
 }
 
-// Dev-only seeding: replace all subscriptions in a collection with a fixed sample
-// set (invoice dates are generated per run). Destructive and transactional so a
-// failure leaves the collection untouched.
 export async function seedMySubscriptions(input: { userId: string; collectionId: string }) {
   assertDevOnly();
   await assertCollectionOwnership(input.userId, input.collectionId);
@@ -261,7 +249,6 @@ export async function seedMySubscriptions(input: { userId: string; collectionId:
       .where(and(eq(subscriptionTable.userId, input.userId), eq(subscriptionTable.collectionId, input.collectionId)))
       .returning({ id: subscriptionTable.id });
 
-    // Categories are collection-scoped; reuse existing ones or create them.
     const { categoryIdByKey } = await findOrCreateCategoriesByName(tx, {
       userId: input.userId,
       collectionId: input.collectionId,
@@ -299,7 +286,6 @@ export async function seedMySubscriptions(input: { userId: string; collectionId:
   });
 }
 
-// Dev-only: remove every subscription in a collection.
 export async function clearMySubscriptions(input: { userId: string; collectionId: string }) {
   assertDevOnly();
   await assertCollectionOwnership(input.userId, input.collectionId);
@@ -470,7 +456,6 @@ export async function deleteMySubscriptions(input: { userId: string; subscriptio
   });
 }
 
-/** Sets one category on several subscriptions in the same collection. */
 export async function categorizeMySubscriptions(input: {
   userId: string;
   subscriptionIds: string[];
@@ -491,8 +476,6 @@ export async function categorizeMySubscriptions(input: {
 
     assertEverySubscriptionFound(subscriptions.length, input.subscriptionIds.length);
 
-    // Categories are collection-scoped, so every subscription must be in the
-    // category's collection.
     const [collectionId, ...otherCollectionIds] = new Set(
       subscriptions.map((subscription) => subscription.collectionId),
     );
@@ -515,7 +498,6 @@ export async function categorizeMySubscriptions(input: {
   });
 }
 
-/** A CASE expression that picks a text value per subscription ID. */
 function textBySubscriptionId(valueById: [id: string, value: string | null][]) {
   const cases = valueById.map(([id, value]) => sql`when ${id} then ${value}::text`);
 
@@ -556,8 +538,6 @@ export async function moveMySubscriptions(input: { userId: string; subscriptionI
       throw new UserFacingError(SUBSCRIPTIONS_CHANGED_MESSAGE);
     }
 
-    // Categories are collection-scoped, so carry each one over by name,
-    // reusing the target's matching category or creating it.
     const { categoryIdByKey } = await findOrCreateCategoriesByName(tx, {
       userId: input.userId,
       collectionId: input.collectionId,

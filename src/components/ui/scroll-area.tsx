@@ -55,9 +55,7 @@ function ScrollBar({
     >
       <ScrollAreaPrimitive.Thumb
         data-slot="scroll-area-thumb"
-        // Stays faintly visible at rest so a clipped list still reads as
-        // clipped, then strengthens while the pointer is anywhere over the
-        // scroll area or the user is actively scrolling.
+        // Faintly visible at rest so clipped lists still read as scrollable.
         className={cn(
           'relative flex-1 rounded-full bg-foreground/10 transition-colors duration-200',
           'group-data-hovering/scrollbar:bg-foreground/25 group-data-scrolling/scrollbar:bg-foreground/25',

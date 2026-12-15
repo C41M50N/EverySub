@@ -21,8 +21,6 @@ export function SiteHeader() {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
 
-  // The header gains its bottom border once this 1px marker at the top of the
-  // page scrolls out of view.
   useEffect(() => {
     const sentinel = sentinelRef.current;
 
@@ -63,8 +61,6 @@ export function SiteHeader() {
             </Link>
             <DevEnvironmentBadge />
           </div>
-          {/* Hidden on small screens, where the footer links to the same
-              sections. */}
           <ul className="hidden items-center gap-9 text-[15px]/4.5 font-medium md:flex">
             {NAV_LINKS.map((link) => (
               <li key={link.href}>

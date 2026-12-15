@@ -1,16 +1,12 @@
 import type { HttpResult } from '@/features/notifications/http';
 import type { NotificationDestinationType, NotificationPauseReason } from '@/lib/db/notification-schema';
 
-/** The initial attempt plus four retries. */
 export const MAX_DELIVERY_ATTEMPTS = 5;
 
-/** Base delay before each retry. With jitter they add up to roughly an hour. */
 export const RETRY_DELAYS_MINUTES = [2, 6, 15, 35] as const;
 
-/** Retry-After beyond this would push a retry past the event's relevance. */
 export const MAX_RETRY_AFTER_SECONDS = 60 * 60;
 
-/** Consecutive events that exhaust their retries before a destination pauses. */
 export const FAILED_EVENTS_BEFORE_PAUSE = 3;
 
 // Messages are shown to the user and stored. They never include the URL,
@@ -24,7 +20,6 @@ function describeService(type: Exclude<NotificationDestinationType, 'email'>): s
   return type === 'discord' ? 'Discord' : 'The endpoint';
 }
 
-/** Turns a webhook response into a delivery outcome. */
 export function classifyWebhookResult(
   result: HttpResult,
   type: Exclude<NotificationDestinationType, 'email'>,
@@ -102,17 +97,12 @@ function readDiscordRetryAfter(body: string): number | null {
       return Number.isFinite(value) ? Math.max(0, value) : null;
     }
   } catch {
-    // Not JSON; there's no hint to read.
+    return null;
   }
 
   return null;
 }
 
-/**
- * The delay before retrying after `failedAttempt` (1-based), or null once
- * retries are exhausted. Jitter spreads retries by ±20%, and a destination's
- * Retry-After is honored when it asks for longer.
- */
 export function getRetryDelayMs(
   failedAttempt: number,
   retryAfterSeconds: number | null | undefined,
@@ -167,11 +157,6 @@ export type DestinationHealthUpdate = {
   pauseMessage?: string;
 };
 
-/**
- * How one attempt changes its destination's health. A permanent rejection
- * pauses it at once; temporary failures pause it only after several events in
- * a row exhaust their retries. Other destinations are unaffected.
- */
 export function getDestinationHealthUpdate(input: {
   consecutiveFailedEvents: number;
   resolution: AttemptResolution;

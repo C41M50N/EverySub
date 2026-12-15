@@ -40,8 +40,6 @@ export const subscriptionTable = pgTable(
     status: subscriptionStatusEnum('status').notNull().default('active'),
     deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
     iconRef: text('icon_ref').notNull(),
-    // Categories are collection-scoped. Deleting a category leaves its
-    // subscriptions "Uncategorized" rather than removing them.
     categoryId: text('category_id').references(() => categoryTable.id, { onDelete: 'set null' }),
     costAmount: integer('cost_amount').notNull(), // in cents
     costFrequency: subscriptionCostFrequencyEnum('cost_frequency').notNull(),
@@ -63,16 +61,9 @@ export const subscriptionTable = pgTable(
       .notNull(),
   },
   (table) => [
-    // All subscriptions for this user
     index('subscriptions_user_id_idx').on(table.userId),
-
-    // All subscriptions for this user in this collection
     index('subscriptions_user_collection_id_idx').on(table.userId, table.collectionId),
-
-    // All subscriptions for this user with this status
     index('subscriptions_user_status_idx').on(table.userId, table.status),
-
-    // All subscriptions assigned to this category
     index('subscriptions_category_id_idx').on(table.categoryId),
 
     // Let other tables prove a referenced subscription belongs to this user.
@@ -80,14 +71,12 @@ export const subscriptionTable = pgTable(
     unique('subscriptions_user_id_id_unique').on(table.userId, table.id),
 
     // Prevent assigning a subscription to another user's collection.
-    // The (userId, collectionId) pair must match a collection owned by that same user.
     foreignKey({
       name: 'subscriptions_user_collection_fk',
       columns: [table.userId, table.collectionId],
       foreignColumns: [collectionTable.userId, collectionTable.id],
     }).onDelete('cascade'),
 
-    // Require that the costAmount is non-negative
     check('subscriptions_cost_amount_non_negative', sql`${table.costAmount} >= 0`),
   ],
 );

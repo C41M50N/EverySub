@@ -101,7 +101,6 @@ it('records every missed charge with a snapshot of the subscription, and advance
 
   expect(await readNextInvoiceDate(video.id)).toBe('2026-04-15');
   expect(await readNextInvoiceDate(backup.id)).toBe('2026-12-01');
-  // An inactive subscription isn't charged, so its schedule stays put.
   expect(await readNextInvoiceDate(gym.id)).toBe('2026-01-01');
 });
 
@@ -118,7 +117,6 @@ it('skips charges already recorded when a schedule is moved back, without blocki
 
   await recordDueInvoices({ now });
 
-  // Alice moves her next charge back onto a date that was already recorded.
   await updateMySubscription({ userId: alice.userId, subscriptionId: video.id, nextInvoiceDate: '2026-02-15' });
   await addSubscription(bob, {
     name: 'Tunebox',
@@ -127,8 +125,6 @@ it('skips charges already recorded when a schedule is moved back, without blocki
     nextInvoiceDate: '2026-03-01',
   });
 
-  // The shared job runs in one transaction, so a duplicate for Alice must not
-  // abort Bob's invoice.
   expect(await recordDueInvoices({ now })).toEqual({ subscriptionsProcessed: 2, invoicesCreated: 1 });
 
   const invoices = await readInvoices();
@@ -141,8 +137,6 @@ it('skips charges already recorded when a schedule is moved back, without blocki
 });
 
 it('records a charge once its date arrives in the owner’s time zone', async () => {
-  // At 10:30 UTC on March 15 it is already March 16 in Kiritimati (UTC+14)
-  // and still March 14 in Pago Pago (UTC−11).
   const kiritimati = await seedAccount({ timeZone: 'Pacific/Kiritimati' });
   const pagoPago = await seedAccount({ timeZone: 'Pacific/Pago_Pago' });
   // A browser zone that can't be recognized isn't saved, so this account falls back to UTC.
@@ -169,7 +163,6 @@ it('records a charge once its date arrives in the owner’s time zone', async ()
 
   const now = new Date('2026-03-15T10:30:00Z');
 
-  // Scoped to one user, as building a monthly overview does.
   expect(await recordDueInvoices({ now, userId: kiritimati.userId })).toEqual({
     subscriptionsProcessed: 1,
     invoicesCreated: 1,
@@ -185,7 +178,6 @@ it('records a charge once its date arrives in the owner’s time zone', async ()
   ]);
   expect(await readNextInvoiceDate(pagoPagoSubscription.id)).toBe('2026-03-15');
 
-  // Midnight in Pago Pago.
   expect(await recordDueInvoices({ now: new Date('2026-03-15T11:00:00Z') })).toEqual({
     subscriptionsProcessed: 1,
     invoicesCreated: 1,
@@ -202,13 +194,10 @@ it('leaves a schedule the owner changes mid-run to the owner', async () => {
     nextInvoiceDate: '2026-01-15',
   });
 
-  // The owner starts saving a new date, holding the row lock the way
-  // updateMySubscription does, before the job reaches the subscription.
   const { job } = await db.transaction(async (tx) => {
     await tx.select().from(subscriptionTable).where(eq(subscriptionTable.id, video.id)).for('update');
 
     const running = recordDueInvoices({ now: new Date('2026-03-20T16:00:00Z') });
-    // Wait until the job is blocked on the owner's lock.
     await vi.waitFor(async () => {
       const { rows } = await db.execute<{ waiting: number }>(
         sql`select count(*)::int as waiting from pg_stat_activity
@@ -223,7 +212,6 @@ it('leaves a schedule the owner changes mid-run to the owner', async () => {
     return { job: running };
   });
 
-  // The job saw the owner's saved date, which isn't due yet.
   expect(await job).toEqual({ subscriptionsProcessed: 0, invoicesCreated: 0 });
   expect(await readInvoices()).toEqual([]);
   expect(await readNextInvoiceDate(video.id)).toBe('2026-06-01');

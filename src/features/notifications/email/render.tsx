@@ -19,7 +19,6 @@ export type RenderedEmail = {
   text: string;
 };
 
-/** Renders a notification as a subject, HTML body, and plain-text alternative. */
 export async function renderNotificationEmail(
   content: NotificationContent,
   options: { manageUrl: string },

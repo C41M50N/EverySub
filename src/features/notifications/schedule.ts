@@ -23,7 +23,6 @@ export type ReminderSubscription = {
 
 export type ReminderRoute = {
   collectionId: string;
-  /** When the collection started routing reminders to the destination. */
   createdAt: Date;
 };
 
@@ -34,7 +33,6 @@ export type ReminderTiming = {
 };
 
 export type ReminderOccurrence = ReminderItem & {
-  /** The normal reminder date: the invoice date minus the lead time. */
   reminderDate: string;
 };
 
@@ -42,8 +40,7 @@ function laterOf(a: Date, b: Date): Date {
   return a > b ? a : b;
 }
 
-/** Occurrences of a schedule after `afterDate`, through `throughDate` inclusive. */
-export function listOccurrencesBetween(
+function listOccurrencesBetween(
   schedule: { nextInvoiceDate: string; costFrequency: SubscriptionCostFrequency },
   afterDate: string,
   throughDate: string,
@@ -63,23 +60,6 @@ export function listOccurrencesBetween(
   return dates;
 }
 
-/**
- * Subscription occurrences a destination should be reminded about in the
- * reminder sent for `slotDate`.
- *
- * An occurrence qualifies when its normal reminder date is on or before the
- * slot and its invoice date is still in the future at `now`. That second rule
- * lets a reminder missed during an outage go out late, but never on or after
- * the charge.
- *
- * A reminder whose 9 a.m. send time had already passed when the subscription
- * was created, rescheduled, included, or moved, when the route was turned on,
- * or when the user changed their timing, is never caught up. Those changes
- * only affect future reminders.
- *
- * Occurrences already reminded about are filtered out separately, through the
- * destination's reminder claims.
- */
 export function listDueReminderOccurrences(input: {
   subscriptions: ReminderSubscription[];
   routes: ReminderRoute[];
@@ -102,10 +82,12 @@ export function listDueReminderOccurrences(input: {
 
     const eligibleFrom = laterOf(laterOf(subscription.remindersEligibleAt, routedAt), timing.timingChangedAt);
 
+    // Catch up reminders missed during an outage, but never on or after the charge date.
     for (const invoiceDate of listOccurrencesBetween(subscription, today, lastInvoiceDate)) {
       const reminderDate = addDaysToDateKey(invoiceDate, -timing.leadDays);
       const reminderAt = getSendTime(reminderDate, timing.timeZone);
 
+      // Never catch up reminders whose send time passed before the subscription, route, or timing became eligible.
       if (reminderAt < eligibleFrom || reminderAt > input.now) {
         continue;
       }
@@ -164,18 +146,6 @@ function toRecordedItem(invoice: OverviewInvoice): RecordedInvoiceItem {
   };
 }
 
-/**
- * The items in one destination's monthly overview.
- *
- * The previous month comes only from recorded invoice snapshots, attributed to
- * the collection recorded on each. The new month starts with invoices already
- * recorded in it, then projects the rest of each active subscription's current
- * schedule through the month's end. An occurrence already recorded is never
- * projected again, even if its subscription has since moved.
- *
- * `collectionIds` are the collections routed to the destination. `invoices`
- * may include any of the user's invoices from both months.
- */
 export function buildOverviewItems(input: {
   period: OverviewPeriod;
   collectionIds: ReadonlySet<string>;
@@ -195,6 +165,7 @@ export function buildOverviewItems(input: {
     )
     .map(toRecordedItem);
 
+  // Collect recorded occurrences before filtering by routed collections so an invoice recorded in another collection before a move isn't projected again.
   const newMonthInvoices = input.invoices.filter(
     (invoice) => invoice.invoiceDate >= period.startDate && invoice.invoiceDate < period.endDate,
   );

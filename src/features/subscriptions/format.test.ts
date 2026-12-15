@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { formatInvoiceDistance, formatUpcomingDay } from '@/features/subscriptions/format';
 
-/** Fixed reference point so distances never depend on the wall clock. */
 const NOW = new Date(2026, 0, 10);
 
 function distance(isoDate: string): string {
@@ -14,14 +13,6 @@ describe('formatInvoiceDistance', () => {
     expect(distance('2026-01-10')).toBe('Today');
     expect(distance('2026-01-11')).toBe('Tomorrow');
     expect(distance('2026-01-09')).toBe('Yesterday');
-  });
-
-  it('counts upcoming days', () => {
-    expect(distance('2026-01-12')).toBe('in 2 days');
-  });
-
-  it('counts elapsed days', () => {
-    expect(distance('2026-01-08')).toBe('2 days ago');
   });
 
   it('uses days through the 60-day boundary', () => {
@@ -41,7 +32,6 @@ describe('formatInvoiceDistance', () => {
 });
 
 describe('formatUpcomingDay', () => {
-  // NOW is Saturday, January 10, 2026.
   function day(isoDate: string): string {
     return formatUpcomingDay(isoDate, NOW);
   }

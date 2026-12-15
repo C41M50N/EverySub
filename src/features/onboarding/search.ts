@@ -1,9 +1,4 @@
-// Guided reminder setup runs through the existing settings pages. The search
-// params carry the collection it's for, so the handoff between the account and
-// collection pages keeps its context.
-
 export type NotificationSettingsSearch = {
-  /** Shows guided reminder setup for this collection. */
   remindersFor?: string;
 };
 
@@ -15,7 +10,6 @@ export function validateNotificationSettingsSearch(search: Record<string, unknow
 }
 
 export type CollectionSettingsSearch = {
-  /** Shows the last step of guided reminder setup. */
   setup?: 'reminders';
 };
 

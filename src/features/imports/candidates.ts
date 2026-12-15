@@ -10,10 +10,6 @@ import type { SubscriptionCostFrequency, SubscriptionStatus } from '@/features/s
 
 export type ReviewGroup = 'ready' | 'needs_review' | 'needs_fixes';
 
-/**
- * Subscription values as found in a file or statement. Any field can be
- * missing or invalid until the row is fixed in review.
- */
 export type SubscriptionDraft = {
   name: string;
   iconRef: string;
@@ -25,15 +21,11 @@ export type SubscriptionDraft = {
   deactivatedAt: string | null;
 };
 
-/** One subscription found by an import, before review state is added. */
 export type ImportCandidate = {
   group: ReviewGroup;
   draft: SubscriptionDraft;
-  /** The first validation error. Set only for `needs_fixes` rows. */
   error: string | null;
-  /** Why the agent found this item and how sure it is. Smart import only. */
   reason: string | null;
-  /** The raw statement text, e.g. `PADDLE.NET* SETAPP`. Smart import only. */
   descriptor: string | null;
 };
 
@@ -70,10 +62,6 @@ function toNumber(value: unknown): unknown {
   return typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
 }
 
-/**
- * Keeps whatever is usable from an invalid export row so the review table and
- * the edit form can show it. Unusable values become empty.
- */
 export function draftFromExportValues(values: Record<string, unknown>): SubscriptionDraft {
   const status = pick(fields.status, values.status) ?? 'active';
   const deactivatedAt = pick(fields.deactivatedAt, values.deactivatedAt);
@@ -91,7 +79,6 @@ export function draftFromExportValues(values: Record<string, unknown>): Subscrip
   };
 }
 
-/** Valid export rows are Ready. Invalid rows need fixes. */
 export function candidatesFromExport(parsed: ParsedSubscriptionImport): ImportCandidate[] {
   const valid = parsed.rows.map(
     (row): ImportCandidate => ({

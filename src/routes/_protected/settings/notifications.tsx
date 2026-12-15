@@ -84,7 +84,6 @@ function AccountReminderSetup({
     (candidate) => candidate.id === collectionId,
   );
 
-  // A stale or foreign collection ID shows the page without the guide.
   if (!collection) {
     return null;
   }

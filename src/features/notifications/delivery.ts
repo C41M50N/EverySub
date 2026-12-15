@@ -23,10 +23,8 @@ import {
 } from '@/lib/db/notification-schema';
 import { describeErrorSafely } from '@/lib/errors';
 
-/** How long a worker owns a claimed event before another run may take it over. */
 const LEASE_MS = 2 * 60_000;
 
-/** Caps one run's work so a backlog can't keep a job running indefinitely. */
 const MAX_EVENTS_PER_RUN = 200;
 
 type ClaimedEvent = typeof notificationEventTable.$inferSelect & { leaseToken: string };
@@ -44,11 +42,6 @@ export function getManageNotificationsUrl(): string {
   return new URL('/settings/notifications', ENV.BETTER_AUTH_URL).toString();
 }
 
-/**
- * Claims the next event that is due, or whose previous worker's lease ran
- * out. SKIP LOCKED lets concurrent runs claim different events, and the
- * transaction ends before anything is sent.
- */
 async function claimNextEvent(now: Date): Promise<ClaimedEvent | null> {
   return db.transaction(async (tx) => {
     const [candidate] = await tx
@@ -107,7 +100,6 @@ async function loadDestination(event: ClaimedEvent) {
   return row ?? null;
 }
 
-/** Ends an attempt that never sent anything, such as one with no eligible content. */
 async function closeWithoutSending(
   event: ClaimedEvent,
   status: Extract<NotificationEventStatus, 'cancelled' | 'skipped' | 'failed'>,
@@ -317,7 +309,6 @@ async function attemptEvent(event: ClaimedEvent, clock: () => Date): Promise<Att
   return resolution.status;
 }
 
-/** Sends every notification event that is due, one claimed event at a time. */
 export async function deliverDueNotifications(
   options: { clock?: () => Date; limit?: number } = {},
 ): Promise<DeliveryRunResult> {
@@ -336,8 +327,7 @@ export async function deliverDueNotifications(
     try {
       result[await attemptEvent(event, clock)] += 1;
     } catch (error) {
-      // An unexpected error (such as a database hiccup while building) leaves
-      // the event to be retried. Log the type only: messages could carry data.
+      // Log the error type only: raw error messages could carry user or destination data.
       console.error(`Notification event ${event.id} attempt failed: ${describeErrorSafely(error)}`);
       result[await deferAttempt(event, 'EverySub hit an internal error preparing this notification.', clock())] += 1;
     }

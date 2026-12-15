@@ -227,7 +227,6 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
   );
 }
 
-/** "Personal (Renewal reminders, Monthly overview) · Work (Renewal reminders)" */
 function describeRoutes(destination: DestinationRecord): string | null {
   const kindsByCollection = new Map<string, NotificationKind[]>();
 

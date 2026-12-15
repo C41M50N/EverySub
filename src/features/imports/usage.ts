@@ -4,13 +4,9 @@ export const USAGE_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const SMART_IMPORT_SUCCESS_LIMIT = 5;
 export const SMART_IMPORT_ATTEMPT_LIMIT = 15;
 
-/** When 2 or fewer successful runs remain, the upload step says how many. */
 const REMAINING_NOTICE_THRESHOLD = 2;
 
-/**
- * How long a `started` run can still be in progress: the 5-minute run timeout
- * plus a margin. Older `started` runs were left behind by a crash.
- */
+/** `SMART_IMPORT_TIMEOUT_MS` (5 min) plus a 1-minute margin before treating a `started` run as crashed. */
 export const RUN_IN_PROGRESS_MS = 6 * 60 * 1000;
 
 export const RUN_IN_PROGRESS_MESSAGE = 'Another smart import is still running. Try again when it finishes.';
@@ -21,10 +17,6 @@ export type SmartImportUsage =
   | { status: 'available'; successesRemaining: number | null }
   | { status: 'success_limit' | 'attempt_limit'; availableAt: Date };
 
-/**
- * When a limit frees up: the moment the oldest run that keeps the count at the
- * limit leaves the rolling window. Null while under the limit.
- */
 function getLimitResetAt(runs: UsageRun[], limit: number): Date | null {
   if (runs.length < limit) {
     return null;
@@ -36,11 +28,6 @@ function getLimitResetAt(runs: UsageRun[], limit: number): Date | null {
   return blocking ? new Date(blocking.createdAt.getTime() + USAGE_WINDOW_MS) : null;
 }
 
-/**
- * Checks smart import runs against both rolling 24-hour limits: 5 successful
- * runs and 15 attempts of any status. A run left `started` by a crash counts
- * as an attempt.
- */
 export function evaluateSmartImportUsage(runs: UsageRun[], now: Date): SmartImportUsage {
   const windowStart = now.getTime() - USAGE_WINDOW_MS;
   const attempts = runs.filter((run) => run.createdAt.getTime() > windowStart);
@@ -61,10 +48,6 @@ export function evaluateSmartImportUsage(runs: UsageRun[], now: Date): SmartImpo
   return { status: 'available', successesRemaining: SMART_IMPORT_SUCCESS_LIMIT - successes.length };
 }
 
-/**
- * Whether a run may still be in progress. Runs go one at a time so parallel
- * requests can't all pass the success limit before any of them finishes.
- */
 export function hasRunInProgress(runs: UsageRun[], now: Date): boolean {
   return runs.some((run) => run.status === 'started' && now.getTime() - run.createdAt.getTime() < RUN_IN_PROGRESS_MS);
 }
@@ -75,7 +58,6 @@ export function formatWaitTime(availableAt: Date, now: Date): string {
   return minutes < 60 ? `${minutes}m` : `${Math.ceil(minutes / 60)}h`;
 }
 
-/** The upload step's usage message, or null when there's nothing to say. */
 export function getSmartImportUsageMessage(usage: SmartImportUsage, now: Date): string | null {
   switch (usage.status) {
     case 'available': {

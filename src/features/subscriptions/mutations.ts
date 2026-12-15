@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 
 import { categoriesListQueryKey, categoriesQueryOptions } from '@/features/categories/queries';
-import { collectionsListQueryKey } from '@/features/collections/queries';
 import { notificationsQueryKey } from '@/features/notifications/queries';
 import { onboardingQueryKey } from '@/features/onboarding/queries';
 import {
@@ -141,13 +140,11 @@ export function useImportSubscriptions() {
   });
 }
 
-// Dev-only: seeding can create categories, so invalidate categories too. Collections
-// are invalidated to refresh any aggregate counts derived from them.
+// Seeding can create categories, so invalidate categories too.
 function invalidateSeededData(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: subscriptionsListQueryKey }),
+    invalidateSubscriptionViews(queryClient),
     queryClient.invalidateQueries({ queryKey: categoriesListQueryKey }),
-    queryClient.invalidateQueries({ queryKey: collectionsListQueryKey }),
   ]);
 }
 

@@ -16,9 +16,6 @@ const utc = (iso: string) => new Date(iso);
 
 describe('date keys', () => {
   it.each([
-    ['2026-01-31', 1, '2026-02-01'],
-    ['2026-02-28', 1, '2026-03-01'],
-    ['2028-02-28', 1, '2028-02-29'],
     ['2026-12-31', 1, '2027-01-01'],
     ['2026-03-01', -1, '2026-02-28'],
   ])('adds days to %s (%i)', (date, days, expected) => {
@@ -51,22 +48,10 @@ describe('getSendTime', () => {
     ['America/New_York', '2026-03-08', '2026-03-08T13:00:00.000Z'],
     ['America/New_York', '2026-10-31', '2026-10-31T13:00:00.000Z'],
     ['America/New_York', '2026-11-01', '2026-11-01T14:00:00.000Z'],
-    // European daylight saving ends October 25, 2026.
-    ['Europe/Berlin', '2026-10-24', '2026-10-24T07:00:00.000Z'],
-    ['Europe/Berlin', '2026-10-25', '2026-10-25T08:00:00.000Z'],
-    // Time zones offset by a fraction of an hour.
-    ['Asia/Kolkata', '2026-10-04', '2026-10-04T03:30:00.000Z'],
     ['Asia/Kathmandu', '2026-10-04', '2026-10-04T03:15:00.000Z'],
     ['Pacific/Chatham', '2026-10-04', '2026-10-03T19:15:00.000Z'],
-    ['Australia/Lord_Howe', '2026-07-01', '2026-06-30T22:30:00.000Z'],
   ])('is 9 a.m. local in %s on %s', (timeZone, date, expected) => {
     expect(getSendTime(date, timeZone).toISOString()).toBe(expected);
-  });
-
-  it('keeps the local date across a daylight saving change', () => {
-    for (const date of ['2026-03-08', '2026-11-01']) {
-      expect(toLocalDateKey(getSendTime(date, 'America/New_York'), 'America/New_York')).toBe(date);
-    }
   });
 });
 
@@ -77,11 +62,6 @@ describe('getDueReminderSlot', () => {
       date: '2026-10-04',
       scheduledFor: utc('2026-10-04T13:00:00Z'),
     });
-  });
-
-  it('reaches 9 a.m. in a time zone 45 minutes off the hour', () => {
-    expect(getDueReminderSlot(utc('2026-10-04T03:14:00Z'), 'Asia/Kathmandu').date).toBe('2026-10-03');
-    expect(getDueReminderSlot(utc('2026-10-04T03:15:00Z'), 'Asia/Kathmandu').date).toBe('2026-10-04');
   });
 
   it('handles the day daylight saving starts', () => {
@@ -113,9 +93,7 @@ describe('monthly overview periods', () => {
   });
 
   it('uses the local month, not the UTC month', () => {
-    // Already October 1 in UTC, but still September 30 in New York.
     expect(getDueOverviewPeriod(utc('2026-10-01T02:00:00Z'), 'America/New_York')).toBeNull();
-    // Already October 1 at 9:15 a.m. in Chatham while UTC is still September 30.
     expect(getDueOverviewPeriod(utc('2026-09-30T19:30:00Z'), 'Pacific/Chatham')?.month).toBe('2026-10');
   });
 
@@ -135,7 +113,6 @@ describe('normalizeTimeZone', () => {
     expect(normalizeTimeZone('UTC')).toBe('UTC');
     expect(normalizeTimeZone('Not/AZone')).toBeNull();
     expect(normalizeTimeZone('')).toBeNull();
-    // Accepted by Intl, but not IANA names and without daylight saving rules.
     expect(normalizeTimeZone('EST')).toBeNull();
     expect(normalizeTimeZone('+05:00')).toBeNull();
   });

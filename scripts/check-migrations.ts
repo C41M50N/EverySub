@@ -1,15 +1,3 @@
-/**
- * CI check for drizzle/ migrations. Run by the migrations job in
- * .github/workflows/ci.yml.
- *
- *   bun scripts/check-migrations.ts <base> <applied>
- *
- * <base> is the commit this change started from: the merge-base with main, or
- * the previous push to main. <applied> is the newest commit production will
- * have migrated to before this one: main's tip, or the previous push to main.
- *
- * Errors fail the check. Warnings are annotations to review.
- */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 
@@ -44,7 +32,6 @@ function journalAt(commit: string): JournalEntry[] {
   }
 }
 
-/** Migration files changed between base and HEAD, as [status, path] pairs. */
 function changedMigrations(filter: string): string[][] {
   return git('diff', '--name-status', '--no-renames', `--diff-filter=${filter}`, base, 'HEAD', '--', 'drizzle/*.sql')
     .split('\n')

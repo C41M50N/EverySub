@@ -1,8 +1,5 @@
 import { buildSampleOverview, buildSampleReminder } from '@/features/notifications/samples';
 
-// Representative content for email previews and render tests. All sample data
-// is fictional.
-
 const TIME_ZONE = 'America/New_York';
 
 export const PREVIEW_MANAGE_URL = 'https://everysub.example/settings/notifications';

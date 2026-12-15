@@ -2,21 +2,14 @@ import { addDays, format } from 'date-fns';
 
 import type { SubscriptionCostFrequency } from '@/features/subscriptions/server';
 
-// Static seed subscription. Every field is fixed except `nextInvoiceDate`,
-// which is generated per cadence when the seeder runs (see buildSeedSubscriptions).
-// `iconRef` is a bare brand domain (e.g. "netflix.com") resolved via logo.dev at
-// render time; an imperfect domain simply falls back to initials, so seeds are safe.
 type SeedSubscription = {
   name: string;
   category: string;
   iconRef: string;
-  // Price in cents (e.g. 1549 = $15.49).
   costAmountCents: number;
   costFrequency: SubscriptionCostFrequency;
 };
 
-// A seed subscription with the runtime-generated invoice date attached. All seeds
-// are created as 'active'.
 export type SeedSubscriptionRow = SeedSubscription & {
   status: 'active';
   nextInvoiceDate: string;
@@ -139,8 +132,6 @@ export const SEED_SUBSCRIPTIONS: SeedSubscription[] = [
   { name: 'NYTimes', category: 'News', iconRef: 'nytimes.com', costAmountCents: 1700, costFrequency: 'monthly' },
 ];
 
-// How far ahead each cadence's next invoice can land. Dates are spread randomly
-// within the cadence window so upcoming-invoice UI has a realistic distribution.
 const CADENCE_WINDOW_DAYS: Record<SubscriptionCostFrequency, number> = {
   weekly: 7,
   monthly: 30,
@@ -155,8 +146,6 @@ function randomInvoiceDate(costFrequency: SubscriptionCostFrequency): string {
   return format(addDays(new Date(), offset), 'yyyy-MM-dd');
 }
 
-// Materialize the seed list with freshly generated invoice dates. Called once per
-// seed run so re-seeding produces a new spread of dates.
 export function buildSeedSubscriptions(): SeedSubscriptionRow[] {
   return SEED_SUBSCRIPTIONS.map((subscription) => ({
     ...subscription,

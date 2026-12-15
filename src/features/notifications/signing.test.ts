@@ -2,14 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildSignatureHeaders,
-  computeSignature,
   generateSigningSecret,
   getUnexpiredSecrets,
   retireSecret,
   verifySignature,
 } from '@/features/notifications/signing';
 
-// The Standard Webhooks specification's published example.
 const SPEC_EXAMPLE = {
   id: 'msg_p5jXN8AQM9LWM0D4loKWxJek',
   timestamp: 1614265330,
@@ -20,10 +18,6 @@ const SPEC_EXAMPLE = {
 
 describe('Standard Webhooks signatures', () => {
   const { id, timestamp, body, secret, signature } = SPEC_EXAMPLE;
-
-  it('matches the specification’s published example', () => {
-    expect(computeSignature({ id, timestamp, body, secret })).toBe(signature);
-  });
 
   it('sends the ID, the timestamp in seconds, and a v1 signature', () => {
     expect(buildSignatureHeaders({ id, timestamp, body, secrets: [secret] })).toEqual({

@@ -24,11 +24,6 @@ const RENEWALS = [
   },
 ];
 
-/**
- * The blue panel beside the sign-in form. Its cards are a fixed composition,
- * so the narrower panel below `xl` scales the whole group down, as do windows
- * too short to fit it at full size.
- */
 export function LoginShowcase({ className }: { className?: string }) {
   return (
     <div
@@ -37,6 +32,7 @@ export function LoginShowcase({ className }: { className?: string }) {
         className,
       )}
     >
+      {/* Fixed-coordinate card composition scales via `zoom` on narrower or shorter viewports. */}
       <div
         aria-hidden
         className="flex grow items-center justify-center xl:[@media(max-height:49rem)]:[zoom:0.8]"
@@ -114,7 +110,6 @@ function UpcomingCard() {
   );
 }
 
-/** A tilted notification that springs into place after the card rises. */
 function FloatingCard({
   tilt,
   delay,

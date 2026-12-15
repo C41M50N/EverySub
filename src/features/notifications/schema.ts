@@ -80,8 +80,7 @@ export const setRouteInputSchema = z.object({
   destinationId: z.string().min(1),
   kind: notificationKindSchema,
   enabled: z.boolean(),
-  // Inclusion choices confirmed while reviewing the collection's subscriptions.
-  // Required the first time a collection routes anything to a destination.
+  // Required only on the first route between a collection and destination; omitted afterwards.
   reviewedInclusion: z.array(inclusionChangeSchema).max(1000).optional(),
 });
 

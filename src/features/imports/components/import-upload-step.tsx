@@ -24,7 +24,6 @@ import {
 } from '@/features/imports/files';
 import { cn } from '@/lib/utils';
 
-/** Shown wherever files can be sent to smart import, before they are. */
 export const SMART_IMPORT_DISCLOSURE =
   'Files are sent to OpenAI to extract subscriptions and aren’t stored.';
 
@@ -33,7 +32,6 @@ export type UploadNotice = {
   message: string;
 };
 
-/** Whether PDFs and images can be sent to smart import right now. */
 export type SmartImportAvailability =
   | { enabled: true; usageMessage: string | null }
   | { enabled: false; reason: 'unconfigured' | 'limited'; message: string };
@@ -42,11 +40,8 @@ type ImportUploadStepProps = {
   smartImport: SmartImportAvailability;
   attachedFiles: File[];
   notice: UploadNotice | null;
-  /** True while files are checked before a run starts. */
   checking: boolean;
-  /** Labels the attached files' action, e.g. "Retry" after a failed run. */
   runLabel: string;
-  /** False when smart import is unconfigured or at a usage limit. */
   canRun: boolean;
   onSelectFiles: (files: File[]) => void;
   onRemoveFile: (file: File) => void;

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-/** The collection new accounts start with. */
 export const INITIAL_COLLECTION_NAME = 'Personal';
 
 export const LAST_COLLECTION_DELETE_MESSAGE = 'You can’t delete your only collection. Create another collection first.';

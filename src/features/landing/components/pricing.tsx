@@ -17,7 +17,6 @@ type Plan = {
   badge?: { label: string; className: string };
   cta: string;
   featured?: boolean;
-  /** Introduces the feature list when it builds on another plan. */
   intro?: string;
   features: { label: string; comingSoon?: boolean }[];
 };
@@ -153,7 +152,6 @@ export function Pricing() {
                       strokeWidth={2.2}
                       className="size-4.5 shrink-0 text-brand"
                     />
-                    {/* The badge drops below the label when both don't fit. */}
                     <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                       {feature.label}
                       {feature.comingSoon && (

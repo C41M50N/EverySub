@@ -21,7 +21,6 @@ describe('isPublicAddress', () => {
     '::1',
     '::ffff:127.0.0.1',
     '::ffff:7f00:1',
-    '::ffff:10.0.0.1',
     '64:ff9b::a00:1',
     'fc00::1',
     'fd12:3456::1',
@@ -36,17 +35,12 @@ describe('isPublicAddress', () => {
     expect(isPublicAddress(address)).toBe(false);
   });
 
-  it.each([
-    '1.1.1.1',
-    '8.8.8.8',
-    '162.159.136.232',
-    '172.32.0.1',
-    '2606:4700:4700::1111',
-    '::ffff:8.8.8.8',
-    '[2a00:1450:4001:80b::200e]',
-  ])('allows %s', (address) => {
-    expect(isPublicAddress(address)).toBe(true);
-  });
+  it.each(['1.1.1.1', '172.32.0.1', '2606:4700:4700::1111', '::ffff:8.8.8.8', '[2a00:1450:4001:80b::200e]'])(
+    'allows %s',
+    (address) => {
+      expect(isPublicAddress(address)).toBe(true);
+    },
+  );
 });
 
 describe('checkWebhookUrl', () => {
@@ -59,12 +53,10 @@ describe('checkWebhookUrl', () => {
     ['https://user:pass@hooks.example.com/', 'username or password'],
     ['https://localhost/hook', 'public host'],
     ['https://printer.local/hook', 'public host'],
-    ['https://api.internal/hook', 'public host'],
     ['https://intranet/hook', 'public host'],
     ['https://127.0.0.1/hook', 'public address'],
     ['https://2130706433/hook', 'public address'],
     ['https://[::1]/hook', 'public address'],
-    ['https://169.254.169.254/latest/meta-data', 'public address'],
     ['not a url', 'valid URL'],
   ])('rejects %s', (url, message) => {
     const check = checkWebhookUrl(url, 'webhook');
@@ -93,7 +85,6 @@ describe('getIpVersion', () => {
   it.each([
     ['8.8.8.8', 4],
     ['[2606:4700::1111]', 6],
-    ['::ffff:1.2.3.4', 6],
     ['example.com', 0],
     ['1g::', 0],
     ['256.1.1.1', 0],

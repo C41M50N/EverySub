@@ -24,7 +24,6 @@ import { formatTimestamp } from '@/features/notifications/components/destination
 export type RevealedSecret = {
   destinationName: string;
   signingSecret: string;
-  /** Set after a rotation: when the last earlier secret stops signing requests. */
   previousSecretExpiresAt?: Date;
 };
 
@@ -33,7 +32,6 @@ type SigningSecretDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-/** Shows a webhook signing secret once, right after it's created or rotated. */
 export function SigningSecretDialog({
   secret,
   onOpenChange,

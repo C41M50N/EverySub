@@ -19,46 +19,25 @@ import {
 import { formatInvoiceDistance } from '@/features/subscriptions/format';
 import type { SubscriptionRecord } from '@/features/subscriptions/queries';
 
-/** Horizon for the near-term cash-out metric. */
 const DUE_WINDOW_DAYS = 30;
-
-/** Brand marks shown before the stack collapses into a `+N` chip. */
 const STACK_LIMIT = 4;
-
-/** Rows listed in the stack's tooltip before it collapses into "and N more". */
 const TOOLTIP_LIMIT = 10;
 
 const LABEL_CLASS =
   'text-xs font-semibold uppercase tracking-widest text-muted-foreground';
 
 type CostMetricsProps = {
-  /** Rows currently passing the table's filters. */
   items: SubscriptionRecord[];
-  /** The subset checked in the table; empty when there is no selection. */
   selectedItems: SubscriptionRecord[];
 };
 
-/**
- * Cost summary above the subscriptions table.
- *
- * The three cards deliberately answer to different inputs. Effective cost is a
- * calculator — narrowing it to a selection is the whole reason to select rows,
- * so it follows `selectedItems` when there is a selection. The schedule cards
- * report facts about the calendar: the next charge is the next charge whether
- * or not you happen to have three rows ticked, and a 30-day cash-out figure
- * that shrinks because of a checkbox is actively misleading. Both therefore
- * always read from `items`.
- *
- * Filters are treated differently from selection on purpose. A filter changes
- * what the page is about, so every card follows it; a selection is a transient
- * calculation over what is already on screen.
- */
 export function CostMetrics({ items, selectedItems }: CostMetricsProps) {
   const isSelection = selectedItems.length > 0;
   const costItems = isSelection ? selectedItems : items;
 
   const monthlyCents = sumEffectiveMonthlyCents(costItems);
   const yearlyCents = sumEffectiveYearlyCents(costItems);
+  // Schedule cards intentionally ignore row selection; only effective cost narrows to selectedItems.
   const nextInvoice = findNextInvoice(items);
   const [now] = useState(() => new Date());
   const upcoming = buildUpcomingWindow(items, now, DUE_WINDOW_DAYS);
@@ -68,9 +47,7 @@ export function CostMetrics({ items, selectedItems }: CostMetricsProps) {
       <Card size="sm">
         <CardHeader className="gap-0.5">
           <span className={LABEL_CLASS}>Effective cost</span>
-          {/* Rendered only while a selection is active, so its presence is what
-              signals that this card alone has narrowed. Omitted entirely rather
-              than left empty, which would reserve a second header column. */}
+          {/* Omit CardAction when idle so CardHeader doesn't reserve a second column. */}
           {isSelection ? (
             <CardAction>
               <Badge variant="secondary" className="tabular-nums">
@@ -137,11 +114,6 @@ export function CostMetrics({ items, selectedItems }: CostMetricsProps) {
   );
 }
 
-/**
- * "4 payments" — or "6 payments across 4 subscriptions" when something bills
- * more than once in the window, since those two numbers disagreeing is
- * otherwise confusing next to a list of four logos.
- */
 function dueCaption(window: UpcomingWindow<SubscriptionRecord>): string {
   if (window.invoiceCount === 0) {
     return 'Nothing due';
@@ -154,15 +126,6 @@ function dueCaption(window: UpcomingWindow<SubscriptionRecord>): string {
     : `${payments} across ${window.charges.length} subscriptions`;
 }
 
-/**
- * Overlapping brand marks for the subscriptions billing in the window.
- *
- * The roster is unbounded in principle, so the row caps at four marks plus a
- * `+N` chip: the width stays fixed no matter how many subscriptions are
- * tracked, and the total beside it already carries the real answer. The full
- * list moves into a tooltip, itself capped, because a hover card naming eighty
- * services is no more readable than the stack it replaced.
- */
 function UpcomingIconStack({
   window,
 }: {

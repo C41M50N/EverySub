@@ -1,13 +1,10 @@
-// The eligible data for one notification. Email, Discord, and generic webhook
-// formats all render from this, so a subscription excluded here can't leak
-// into any of them. Amounts are USD cents.
+// Every transport (email, Discord, webhook) renders only from these types so excluded subscriptions can't leak.
 
 export type NotificationMeta = {
   /** Stable across retries. Test sends get a one-off ID. */
   eventId: string;
   test: boolean;
   timeZone: string;
-  /** 9 a.m. local on `localDate`. */
   scheduledFor: Date;
   /** The reminder date, or the first day of the overview's new month. */
   localDate: string;
@@ -75,9 +72,7 @@ export type OverviewSection<TItem> = {
 
 export type OverviewContent = NotificationMeta & {
   kind: 'monthly_overview';
-  /** Recorded scheduled invoices from the complete previous month. */
   previousMonth: OverviewSection<RecordedInvoiceItem>;
-  /** Recorded invoices already due this month, then projected occurrences. */
   newMonth: OverviewSection<NewMonthItem> & { recordedCount: number; projectedCount: number };
 };
 
@@ -93,7 +88,6 @@ function compareItems(a: GroupableItem, b: GroupableItem): number {
   return itemDate(a).localeCompare(itemDate(b)) || a.name.localeCompare(b.name) || b.amountCents - a.amountCents;
 }
 
-/** Groups items under their collections, sorted by collection name, then date and name. */
 export function groupByCollection<TItem extends GroupableItem>(
   items: TItem[],
   collectionNames: ReadonlyMap<string, string>,

@@ -62,8 +62,6 @@ function Login() {
     setErrorMessage(null);
 
     const callbackURL = getSafeRedirect(search.redirect);
-    // Failures after Google redirects back land here with `?error=`, keeping
-    // the original destination for the retry.
     const errorCallbackURL =
       callbackURL === FALLBACK_REDIRECT
         ? '/login'

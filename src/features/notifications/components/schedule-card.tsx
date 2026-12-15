@@ -51,8 +51,7 @@ type Schedule = { timeZone: string; reminderLeadDays: number };
 
 export function ScheduleCard({ schedule }: { schedule: Schedule | null }) {
   const saveSchedule = useSaveNotificationSchedule();
-  // Before the first save, suggest the browser's zone. This page only renders
-  // on the client, so it's known on the first render.
+  // Protected routes render client-only (ssr: 'data-only'), so getBrowserTimeZone() is safe on initial render.
   const [timeZone, setTimeZone] = useState(
     () => schedule?.timeZone ?? getBrowserTimeZone() ?? FALLBACK_TIME_ZONE,
   );

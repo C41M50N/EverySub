@@ -10,7 +10,6 @@
   "sortImports": true,
   "sortPackageJson": true,
   "overrides": [
-    // set printWidth to 80 for React files
     {
       "files": ["**/*.tsx"],
       "options": {

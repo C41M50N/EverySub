@@ -19,7 +19,6 @@ type InclusionListProps = {
   disabled?: boolean;
 };
 
-/** Subscriptions with a switch each for whether they may appear in notifications. */
 export function InclusionList({
   subscriptions,
   isIncluded,

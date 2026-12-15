@@ -46,7 +46,6 @@ type UmamiPayload = {
 
 declare global {
   interface Window {
-    // Missing during SSR, and when the script is blocked or fails to load.
     umami?: {
       track: (build: (defaults: UmamiPayload) => UmamiPayload) => Promise<unknown>;
     };
@@ -59,7 +58,6 @@ type Page = {
   userId: string | undefined;
 };
 
-// The page the last pageview reported, which events are attributed to.
 let currentPage: Page | undefined;
 
 function send(payload: UmamiPayload) {
@@ -79,7 +77,6 @@ export function track<Event extends AnalyticsEvent>(
   send({ name: event, data });
 }
 
-// Campaign parameters are the only search state worth reporting.
 function campaignSearch(search: string) {
   const campaign = new URLSearchParams();
 
@@ -104,12 +101,9 @@ function externalReferrer() {
   return referrer;
 }
 
-/**
- * Reports a pageview whenever the resolved path changes. Search-only changes,
- * like table filters, stay on the same page.
- */
 export function usePageviewTracking() {
   const router = useRouter();
+  // Ignore search-only changes (e.g. table filters).
   const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname });
 
   useEffect(() => {

@@ -117,7 +117,6 @@ const importCostAmountCentsSchema = z.preprocess(
   (value) => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value),
   costAmountSchema,
 );
-/** How far past the import time a deactivation timestamp may be, for clock skew. */
 export const FUTURE_TIMESTAMP_TOLERANCE_MS = 5 * 60 * 1000;
 
 export function isDeactivatedAtInFuture(deactivatedAt: string, now = new Date()): boolean {
@@ -131,8 +130,7 @@ const importDeactivatedAtSchema = z.preprocess(
     .nullish(),
 );
 
-// One row of an EverySub export file. The export's `collection` field is ignored
-// because every row is imported into the chosen collection.
+// Exported `collection` is intentionally omitted; imports target the chosen collection.
 export const subscriptionImportRowSchema = z.object({
   name: subscriptionNameSchema,
   status: subscriptionStatusSchema,
@@ -155,8 +153,7 @@ export const subscriptionImportEnvelopeSchema = z.object({
 
 export const MAX_IMPORT_ITEMS = 150;
 
-// A reviewed subscription ready to be written. `category` is a name so pending
-// categories can be created when the import commits.
+// Takes a category name instead of an ID so new categories are created on commit.
 export const importSubscriptionItemSchema = z.object({
   name: subscriptionNameSchema,
   iconRef: iconRefSchema,
@@ -175,7 +172,6 @@ export const importSubscriptionsInputSchema = z.object({
   items: z.array(importSubscriptionItemSchema).min(1).max(MAX_IMPORT_ITEMS),
 });
 
-// Dev-only seeding/clearing operate on a single collection.
 export const seedSubscriptionsInputSchema = z.object({
   collectionId: z.string().min(1),
 });

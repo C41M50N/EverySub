@@ -28,9 +28,6 @@ import {
 import { subscriptionTable } from '@/lib/db/subscription-schema';
 import { seedAccount } from '@/test/db';
 
-// DNS, the outbound HTTPS connection, and the Resend SDK are the external
-// boundaries. Scheduling, content building, signing, and every state change
-// run for real against the database.
 const { lookup, request, send } = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn(), send: vi.fn() }));
 
 vi.mock('node:dns/promises', () => ({ lookup }));
@@ -43,10 +40,8 @@ vi.mock('resend', () => ({
 
 type SentRequest = { hostname: string; headers: Record<string, string>; body: unknown };
 
-/** Every webhook request that reached the network, in order. */
 const sent: SentRequest[] = [];
 
-/** The status each webhook host answers with. A promise holds the response open. */
 const respond = vi.fn<(hostname: string) => number | Promise<number>>();
 
 beforeEach(() => {
@@ -112,12 +107,7 @@ async function addWebhook(
   return destinationId;
 }
 
-/**
- * An email destination routed for reminders while this server could send
- * email. It can't now: the test environment has no Resend webhook secret, so
- * bounces and complaints couldn't be heard. The setup functions refuse to
- * create one in this state, so it's inserted directly.
- */
+// Inserted directly because the test env lacks RESEND_WEBHOOK_SECRET, so createMyEmailDestination refuses.
 async function addUnsendableEmail(account: { userId: string; collectionId: string }) {
   const [email] = await db
     .insert(notificationDestinationTable)
@@ -128,11 +118,6 @@ async function addUnsendableEmail(account: { userId: string; collectionId: strin
   return email;
 }
 
-/**
- * A New York account with one subscription renewing on January 13 and a
- * webhook receiving reminders. With the default three-day lead time, its
- * reminder is due at 9 a.m. on January 10 (14:00 UTC).
- */
 async function seedReminderScenario() {
   const account = await seedAccount();
   const subscription = await createMySubscription({
@@ -188,81 +173,61 @@ async function readClaims() {
     .from(notificationReminderClaimTable);
 }
 
-it('schedules one event per active destination and period, however often the job runs', async () => {
-  const account = await seedAccount();
-  const active = await addWebhook(account, 'a.example.com', ['renewal_reminder', 'monthly_overview']);
-  const paused = await addWebhook(account, 'b.example.com');
-  await setMyDestinationPaused({ userId: account.userId, destinationId: paused, paused: true });
+it('schedules one event per active destination and period in each user’s time zone, however often the job runs', async () => {
+  const newYork = await seedAccount({ timeZone: 'America/New_York' });
+  const active = await addWebhook(newYork, 'a.example.com', ['renewal_reminder', 'monthly_overview']);
+  const paused = await addWebhook(newYork, 'b.example.com');
+  await setMyDestinationPaused({ userId: newYork.userId, destinationId: paused, paused: true });
+  await addUnsendableEmail(newYork);
+  await backdateSetup(newYork.userId);
 
-  await addUnsendableEmail(account);
-  await backdateSetup(account.userId);
+  const tokyo = await seedAccount({ timeZone: 'Asia/Tokyo' });
+  const tokyoWebhook = await addWebhook(tokyo, 'tokyo.example.com');
+  await backdateSetup(tokyo.userId);
 
-  // 10 a.m. on February 3 in New York: today's reminder and, within the
-  // first week, February's overview are both due.
-  const now = new Date('2026-02-03T15:00:00Z');
+  const now = new Date('2026-02-03T13:30:00Z');
 
-  expect(await scheduleDueNotifications({ now })).toEqual({ created: 2 });
-  expect(await scheduleDueNotifications({ now: new Date('2026-02-03T15:05:00Z') })).toEqual({ created: 0 });
+  expect(await scheduleDueNotifications({ now })).toEqual({ created: 3 });
+  expect(await scheduleDueNotifications({ now: new Date('2026-02-03T13:35:00Z') })).toEqual({ created: 0 });
 
   const events = await readEvents();
   expect(
-    events.map(({ destinationId, kind, periodKey, scheduledFor, status }) => ({
+    events.map(({ userId, destinationId, kind, periodKey, scheduledFor, timeZone, status }) => ({
+      userId,
       destinationId,
       kind,
       periodKey,
       scheduledFor,
+      timeZone,
       status,
     })),
   ).toEqual([
     {
+      userId: newYork.userId,
       destinationId: active,
       kind: 'monthly_overview',
       periodKey: '2026-02',
       scheduledFor: new Date('2026-02-01T14:00:00Z'),
+      timeZone: 'America/New_York',
       status: 'pending',
     },
-    {
-      destinationId: active,
-      kind: 'renewal_reminder',
-      periodKey: '2026-02-03',
-      scheduledFor: new Date('2026-02-03T14:00:00Z'),
-      status: 'pending',
-    },
-  ]);
-});
-
-it('schedules each user’s reminder for 9 a.m. in their own time zone', async () => {
-  const newYork = await seedAccount({ timeZone: 'America/New_York' });
-  const tokyo = await seedAccount({ timeZone: 'Asia/Tokyo' });
-  await addWebhook(newYork, 'ny.example.com');
-  await addWebhook(tokyo, 'tokyo.example.com');
-  await backdateSetup(newYork.userId);
-  await backdateSetup(tokyo.userId);
-
-  // 8:30 a.m. on January 10 in New York, so its latest 9 a.m. was yesterday's.
-  // 10:30 p.m. on January 10 in Tokyo.
-  expect(await scheduleDueNotifications({ now: new Date('2026-01-10T13:30:00Z') })).toEqual({ created: 2 });
-
-  const events = await readEvents();
-  expect(
-    events.map(({ userId, periodKey, scheduledFor, timeZone }) => ({
-      userId,
-      periodKey,
-      scheduledFor,
-      timeZone,
-    })),
-  ).toEqual([
     {
       userId: newYork.userId,
-      periodKey: '2026-01-09',
-      scheduledFor: new Date('2026-01-09T14:00:00Z'),
+      destinationId: active,
+      kind: 'renewal_reminder',
+      periodKey: '2026-02-02',
+      scheduledFor: new Date('2026-02-02T14:00:00Z'),
       timeZone: 'America/New_York',
+      status: 'pending',
     },
     {
       userId: tokyo.userId,
-      periodKey: '2026-01-10',
-      scheduledFor: new Date('2026-01-10T00:00:00Z'),
+      destinationId: tokyoWebhook,
+      kind: 'renewal_reminder',
+      periodKey: '2026-02-03',
+      scheduledFor: new Date('2026-02-03T00:00:00Z'),
       timeZone: 'Asia/Tokyo',
+      status: 'pending',
     },
   ]);
 });
@@ -315,11 +280,8 @@ it('sends a due reminder once and never repeats its renewal in a later reminder'
     },
   });
 
-  // A later run finds nothing left to send.
   expect(await deliver('2026-01-10T16:00:00Z')).toMatchObject({ attempted: 0 });
 
-  // The next day's reminder would still cover the January 13 renewal, but
-  // this destination was already told about it.
   await scheduleDueNotifications({ now: new Date('2026-01-11T15:00:00Z') });
   expect(await deliver('2026-01-11T15:00:00Z')).toMatchObject({ attempted: 1, skipped: 1 });
   expect(sent).toHaveLength(1);
@@ -328,7 +290,6 @@ it('sends a due reminder once and never repeats its renewal in a later reminder'
 
 it('retries temporary failures with backoff, then fails the event and pauses a destination that keeps failing', async () => {
   const { destinationId } = await seedReminderScenario();
-  // Two earlier events in a row already exhausted their retries.
   await db
     .update(notificationDestinationTable)
     .set({ consecutiveFailedEvents: 2 })
@@ -347,7 +308,6 @@ it('retries temporary failures with backoff, then fails the event and pauses a d
     leaseExpiresAt: null,
     lastError: 'The endpoint returned a temporary error (503).',
   });
-  // The first retry waits two minutes, give or take 20% jitter.
   const retryAt = retrying.nextAttemptAt?.getTime() ?? 0;
   expect(retryAt).toBeGreaterThanOrEqual(Date.parse('2026-01-10T15:01:36Z'));
   expect(retryAt).toBeLessThanOrEqual(Date.parse('2026-01-10T15:02:24Z'));
@@ -355,7 +315,6 @@ it('retries temporary failures with backoff, then fails the event and pauses a d
 
   expect(await deliver('2026-01-10T15:01:00Z')).toMatchObject({ attempted: 0 });
 
-  // Every retry delay is under an hour, so hourly runs pick each one up.
   for (const at of ['2026-01-10T16:00:00Z', '2026-01-10T17:00:00Z', '2026-01-10T18:00:00Z']) {
     expect(await deliver(at)).toMatchObject({ attempted: 1, retrying: 1 });
   }
@@ -368,7 +327,6 @@ it('retries temporary failures with backoff, then fails the event and pauses a d
   expect(await readAttempts(failed.id)).toEqual(
     [1, 2, 3, 4, 5].map((attemptNumber) => ({ attemptNumber, outcome: 'temporary_failure', statusCode: 503 })),
   );
-  // Receivers deduplicate on the event ID, so every attempt carries the same one.
   expect(sent.map((request) => request.headers['webhook-id'])).toEqual([
     failed.id,
     failed.id,
@@ -376,7 +334,6 @@ it('retries temporary failures with backoff, then fails the event and pauses a d
     failed.id,
     failed.id,
   ]);
-  // The renewal is free for a later reminder to carry.
   expect(await readClaims()).toEqual([]);
   expect(await readDestination(destinationId)).toMatchObject({
     consecutiveFailedEvents: 3,
@@ -419,7 +376,6 @@ it('pauses only the destination that permanently rejects, and caps each run at i
   });
   expect(await readDestination(accepting)).toMatchObject({ pausedAt: null, lastSuccessAt: at, lastFailureAt: null });
 
-  // The rejected event let go of the renewal; the delivered one keeps it.
   expect(await readClaims()).toEqual([
     { destinationId: accepting, subscriptionId: scenario.subscriptionId, invoiceDate: '2026-01-13' },
   ]);
@@ -449,7 +405,6 @@ it('cancels a retry without sending once its only subscription is excluded from 
     { attemptNumber: 2, outcome: 'cancelled', statusCode: null },
   ]);
   expect(await readClaims()).toEqual([]);
-  // Nothing went wrong on the destination's side.
   expect(await readDestination(destinationId)).toMatchObject({ consecutiveFailedEvents: 0, pausedAt: null });
 });
 
@@ -464,17 +419,14 @@ it('takes over an event whose worker outlived its lease, and ignores that worker
 
   await scheduleDueNotifications({ now: new Date('2026-01-10T15:00:00Z') });
 
-  // The first worker claims the event and hangs on the request.
   const stalled = deliver('2026-01-10T15:00:00Z');
   await vi.waitFor(() => expect(sent).toHaveLength(1));
 
-  // Its two-minute lease still holds.
   expect(await deliver('2026-01-10T15:01:00Z')).toMatchObject({ attempted: 0 });
 
   const takenOverAt = new Date('2026-01-10T15:03:00Z');
   expect(await deliver('2026-01-10T15:03:00Z')).toMatchObject({ attempted: 1, succeeded: 1 });
 
-  // The first worker's request finally fails, after the event was delivered.
   answerFirstRequest(503);
   await stalled;
 
@@ -503,7 +455,6 @@ it('cancels an email event without contacting Resend when this server can’t se
   const email = await addUnsendableEmail(account);
   await backdateSetup(account.userId);
 
-  // Scheduled back when email was available.
   await db.insert(notificationEventTable).values({
     userId: account.userId,
     destinationId: email.id,
@@ -579,12 +530,10 @@ it('prunes old delivery history while keeping what reminders and health still ne
 
   await pruneNotificationHistory({ now });
 
-  // Empty events go after 30 days, sent and failed ones after 180.
   expect((await readEvents()).map((event) => event.periodKey)).toEqual(['2026-01-15', '2026-05-01', '2026-06-05']);
   expect(await db.select({ eventId: notificationAttemptTable.eventId }).from(notificationAttemptTable)).toEqual([
     { eventId: eventId('2026-05-01') },
   ]);
-  // Claims for renewals more than a week past can't matter anymore.
   expect((await readClaims()).map((claim) => claim.invoiceDate)).toEqual(['2026-06-23']);
   expect(await db.select({ id: resendWebhookEventTable.id }).from(resendWebhookEventTable)).toEqual([
     { id: 'msg_recent' },

@@ -13,15 +13,12 @@ import { foldCategoryShares } from '@/features/dashboard/domain';
 import { formatCurrencyFromCents } from '@/features/subscriptions/cost';
 import { cn } from '@/lib/utils';
 
-/* Ring geometry, in viewBox units. */
 const SIZE = 200;
 const CENTER = SIZE / 2;
 const RADIUS = 86;
 const RING_WIDTH = 14;
 const ACTIVE_RING_WIDTH = RING_WIDTH + 4;
-/** Surface gap between slices along the ring's centerline. */
-const GAP = 3;
-/** Extra transparent stroke under each arc so slivers stay easy to hover. */
+const SLICE_GAP = 3;
 const HIT_PADDING = 20;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -29,13 +26,6 @@ type CategoryBreakdownProps = {
   entries: CategoryShare[];
 };
 
-/**
- * Donut of effective monthly cost by category with a ranked legend.
- *
- * The ring gives concentration at a glance; the legend keeps every amount
- * legible without hover. Hovering or focusing either side highlights both and
- * swaps the center figure to that category. Click pins the selection.
- */
 export function CategoryBreakdown({ entries }: CategoryBreakdownProps) {
   const slices = useMemo(() => foldCategoryShares(entries), [entries]);
   const geometry = useMemo(() => layoutArcs(slices), [slices]);
@@ -341,8 +331,6 @@ function arcPath(startDeg: number, endDeg: number): string {
 }
 
 /**
- * Places each slice around the ring.
- *
  * Round caps add half the ring width of visible length at both ends, so the
  * drawn arc is shortened by a full ring width and the *visible* extent (arc
  * plus caps) stays proportional to share. A slice too small for its caps
@@ -351,14 +339,14 @@ function arcPath(startDeg: number, endDeg: number): string {
 function layoutArcs(slices: CategorySlice[]): ArcGeometry[] {
   if (slices.length === 1) return [{ start: 0, end: 360, full: true }];
 
-  const usable = CIRCUMFERENCE - slices.length * GAP;
+  const usable = CIRCUMFERENCE - slices.length * SLICE_GAP;
   let cursor = 0;
 
   return slices.map((slice) => {
     const visiblePx = slice.share * usable;
     const arcPx = Math.max(0.01, visiblePx - RING_WIDTH);
     const startPx = cursor + RING_WIDTH / 2;
-    cursor += visiblePx + GAP;
+    cursor += visiblePx + SLICE_GAP;
 
     return {
       start: (startPx / CIRCUMFERENCE) * 360,

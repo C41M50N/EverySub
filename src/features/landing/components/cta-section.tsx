@@ -95,10 +95,6 @@ export function CtaSection() {
   );
 }
 
-/**
- * A tilted notification that springs into place the first time the panel
- * scrolls into view. Only wide panels have room for them beside the text.
- */
 function FloatingCard({
   tilt,
   delay,

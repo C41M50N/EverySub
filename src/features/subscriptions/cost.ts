@@ -20,14 +20,7 @@ export function formatCurrencyFromCents(cents: number): string {
   return currencyFormatter.format(cents / 100);
 }
 
-/**
- * Strips anything that can't belong in a decimal amount so pasted values like
- * `$1,299.00` survive intact. Without this, `Number.parseFloat` stops at the
- * comma and silently records $1.00.
- *
- * Only filters characters, never reorders or reformats, so the caret stays put
- * while typing.
- */
+/** Filters characters without reformatting so the caret stays put while typing. */
 export function sanitizeCostInput(value: string): string {
   const cleaned = value.replace(/[^\d.]/g, '');
   const [whole, ...fractions] = cleaned.split('.');
@@ -36,11 +29,9 @@ export function sanitizeCostInput(value: string): string {
     return whole;
   }
 
-  // Extra dots collapse into the fraction, capped at cents precision.
   return `${whole}.${fractions.join('').slice(0, 2)}`;
 }
 
-/** Parses a decimal amount string to integer cents, or null if unusable. */
 export function parseCostToCents(value: string): number | null {
   const trimmed = value.trim();
 
@@ -60,12 +51,10 @@ export function parseCostToCents(value: string): number | null {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
-/** Renders stored cents for a text input, e.g. 990 -> "9.90". */
 export function formatCentsForInput(cents: number): string {
   return (cents / 100).toFixed(2);
 }
 
-/** Blur normalization: pads to cents precision, leaves unparseable input alone. */
 export function normalizeCostInput(value: string): string {
   const cents = parseCostToCents(value);
 
@@ -94,10 +83,6 @@ export function frequencyUnit(frequency: SubscriptionCostFrequency): string {
   return frequencyUnits[frequency];
 }
 
-/**
- * Normalizes any billing cadence to an average monthly cost in cents.
- * Weekly is annualized first so months with a partial week are averaged out.
- */
 export function effectiveMonthlyCents(input: CostInput): number {
   switch (input.costFrequency) {
     case 'weekly':
@@ -111,7 +96,6 @@ export function effectiveMonthlyCents(input: CostInput): number {
   }
 }
 
-/** Normalizes any billing cadence to an average yearly cost in cents. */
 export function effectiveYearlyCents(input: CostInput): number {
   switch (input.costFrequency) {
     case 'weekly':
@@ -134,12 +118,8 @@ export function sumEffectiveYearlyCents(items: CostInput[]): number {
 }
 
 /**
- * The soonest upcoming invoice across the given items, or null when empty.
- *
- * Compares the stored `nextInvoiceDate` verbatim rather than rolling overdue
- * dates forward, so this always agrees with the table's "Next invoice" column.
- * A stale date therefore surfaces as overdue instead of being silently hidden.
- * Ties break on the larger amount, so the more consequential charge leads.
+ * Compares stored `nextInvoiceDate` verbatim instead of rolling overdue dates
+ * forward (unlike `buildUpcomingWindow`), so overdue charges surface here too.
  */
 export function findNextInvoice<T extends CostInput>(items: T[]): T | null {
   let soonest: T | null = null;
@@ -175,35 +155,17 @@ function advance(date: Date, frequency: SubscriptionCostFrequency): Date {
 
 export type UpcomingCharge<T extends CostInput> = {
   item: T;
-  /** First occurrence inside the window. Later repeats are folded into totals. */
   date: Date;
-  /** How many times this item bills inside the window (weekly plans bill ~4x). */
   occurrences: number;
-  /** `item.costAmount * occurrences`. */
   totalCents: number;
 };
 
 export type UpcomingWindow<T extends CostInput> = {
-  /** Real cash leaving the account across the window, not a smoothed average. */
   totalCents: number;
-  /** Individual invoices, so 4 weekly charges count as 4. */
   invoiceCount: number;
-  /** One entry per subscription that bills at all, soonest first. */
   charges: UpcomingCharge<T>[];
 };
 
-/**
- * Projects actual invoices across the next `days` and totals them.
- *
- * This is deliberately unlike effective cost: a $600 annual plan renewing next
- * week contributes its full $600 here but only $50 to the monthly average. The
- * gap between the two numbers is the point.
- *
- * Charges are grouped by subscription rather than returned as a flat invoice
- * list, so a weekly plan occupies one slot with `occurrences: 4` instead of
- * four near-identical rows. That keeps the result renderable at any list
- * length: callers show the total, then as many logos as fit.
- */
 export function buildUpcomingWindow<T extends CostInput>(
   items: T[],
   from: Date = new Date(),
@@ -250,18 +212,12 @@ export function buildUpcomingWindow<T extends CostInput>(
 }
 
 export type MonthlyBreakdownEntry = {
-  monthKey: string; // yyyy-MM
-  label: string; // e.g. "Jan 2026"
-  date: Date; // start of month
+  monthKey: string;
+  label: string;
+  date: Date;
   totalCents: number;
 };
 
-/**
- * Projects each subscription's actual invoices across the next `months` and
- * buckets the billed amount into the month it falls in. Unlike the smoothed
- * effective cost, this reflects real cash flow: a biennial plan may bill $0 in
- * most months, while a weekly plan can bill several times in one month.
- */
 export function buildMonthlyBreakdown(
   items: CostInput[],
   from: Date = new Date(),
@@ -289,8 +245,6 @@ export function buildMonthlyBreakdown(
   for (const item of items) {
     let occurrence = parseISO(item.nextInvoiceDate);
 
-    // Overdue or historical invoices roll forward to the first occurrence that
-    // lands inside (or after) the window.
     while (isBefore(occurrence, windowStart)) {
       occurrence = advance(occurrence, item.costFrequency);
     }

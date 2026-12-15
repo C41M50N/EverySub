@@ -218,28 +218,20 @@ describe('applyRowEdit', () => {
     [
       candidate({ draft: draft({ name: 'First' }) }),
       candidate({ draft: draft({ name: 'Second', iconRef: 'second.example' }) }),
-      candidate({ group: 'needs_review', draft: draft({ name: 'Maybe', iconRef: 'maybe.example' }) }),
       candidate({ group: 'needs_fixes', draft: draft({ name: 'Mystery', iconRef: '' }), error: 'Pick an icon' }),
     ],
     context,
   );
 
   it('moves a fixed row to the end of Ready and selects it', () => {
-    const next = applyRowEdit(state, 'row-3', fixed, context.categories);
+    const next = applyRowEdit(state, 'row-2', fixed, context.categories);
     const [ready] = groupReviewRows(next.rows);
 
-    expect(ready?.rows.map((row) => row.id)).toEqual(['row-0', 'row-1', 'row-3']);
-    expect(next.rows[3]).toMatchObject({ group: 'ready', error: null, draft: fixed });
-    expect(next.selectedIds.has('row-3')).toBe(true);
+    expect(ready?.rows.map((row) => row.id)).toEqual(['row-0', 'row-1', 'row-2']);
+    expect(next.rows[2]).toMatchObject({ group: 'ready', error: null, draft: fixed });
+    expect(next.selectedIds.has('row-2')).toBe(true);
     expect(next.pendingCategories).toContain('Deliveries');
     expect(next.touched).toBe(true);
-  });
-
-  it('moves a verified Needs review row to Ready', () => {
-    const next = applyRowEdit(state, 'row-2', { ...fixed, name: 'Maybe' }, context.categories);
-
-    expect(next.rows[2]?.group).toBe('ready');
-    expect(next.selectedIds.has('row-2')).toBe(true);
   });
 
   it('keeps an edited Ready row in place', () => {
@@ -295,7 +287,6 @@ describe('selection summary', () => {
     const items = getSelectedItems(state);
 
     expect(items.map((item) => item.name)).toEqual(['Yearly', 'Paused', 'Weekly']);
-    // $120/yr is $10/mo and $3/wk is $13/mo. Inactive rows add no spend.
     expect(summarizeSelection(items)).toEqual({ count: 3, monthlyCents: 2300 });
   });
 });

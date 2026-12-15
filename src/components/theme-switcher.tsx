@@ -24,8 +24,6 @@ const themeOptions = [
 
 export function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
-  // Theme is only known on the client; render a stable placeholder until
-  // hydrated to avoid a hydration mismatch.
   const hydrated = useHydrated();
 
   const activeOption =

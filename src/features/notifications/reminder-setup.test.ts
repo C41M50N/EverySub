@@ -24,42 +24,27 @@ function destination(
 }
 
 describe('canDeliver', () => {
-  it('accepts active destinations, including ones retrying a failure', () => {
+  it('accepts active destinations (including failing) and rejects paused or blocked ones', () => {
     expect(canDeliver({ paused: false, health: 'ready' })).toBe(true);
     expect(canDeliver({ paused: false, health: 'healthy' })).toBe(true);
     expect(canDeliver({ paused: false, health: 'failing' })).toBe(true);
-  });
-
-  it('rejects paused and blocked destinations', () => {
     expect(canDeliver({ paused: true, health: 'paused' })).toBe(false);
     expect(canDeliver({ paused: true, health: 'needs_attention' })).toBe(false);
-    // Email that is unavailable or unverified is blocked without being paused.
     expect(canDeliver({ paused: false, health: 'needs_attention' })).toBe(false);
   });
 });
 
 describe('getReminderDestinations', () => {
-  it('returns deliverable destinations with the renewal reminder route on', () => {
+  it('returns only deliverable destinations with the renewal reminder route on when a schedule exists', () => {
     const routed = destination();
-
-    expect(getReminderDestinations({ schedule, destinations: [routed] })).toEqual([routed]);
-  });
-
-  it('needs a schedule', () => {
-    expect(getReminderDestinations({ schedule: null, destinations: [destination()] })).toEqual([]);
-  });
-
-  it('ignores a ready destination without a renewal reminder route', () => {
     const unrouted = destination({ renewal_reminder: false });
     const overviewOnly = destination({ renewal_reminder: false, monthly_overview: true });
-
-    expect(getReminderDestinations({ schedule, destinations: [unrouted, overviewOnly] })).toEqual([]);
-  });
-
-  it('ignores routed destinations that are paused or blocked', () => {
     const paused = destination({ paused: true, health: 'paused' });
     const blocked = destination({ health: 'needs_attention' });
 
-    expect(getReminderDestinations({ schedule, destinations: [paused, blocked] })).toEqual([]);
+    expect(
+      getReminderDestinations({ schedule, destinations: [routed, unrouted, overviewOnly, paused, blocked] }),
+    ).toEqual([routed]);
+    expect(getReminderDestinations({ schedule: null, destinations: [routed] })).toEqual([]);
   });
 });

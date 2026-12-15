@@ -99,7 +99,6 @@ export function CollectionSwitcher() {
   }
 
   function handleDelete(collection: CollectionTarget) {
-    // The server enforces this too, for a list that's out of date.
     if (collections.length === 1) {
       toast.error(LAST_COLLECTION_DELETE_MESSAGE);
       return;
@@ -120,9 +119,6 @@ export function CollectionSwitcher() {
         toast.success(`Collection "${target.name}" deleted`);
         setDeleteTarget(null);
 
-        // If we deleted the collection we're currently viewing, fall back to
-        // the first remaining collection. The last one can't be deleted, but
-        // /dashboard resolves a list that changed elsewhere.
         if (target.id === collectionId) {
           const [first] = collections.filter(
             (collection) => collection.id !== target.id,
@@ -134,6 +130,7 @@ export function CollectionSwitcher() {
               params: { collectionId: first.id },
             });
           } else {
+            // Fallback if the cached collections list changed elsewhere.
             navigate({ to: '/dashboard' });
           }
         }

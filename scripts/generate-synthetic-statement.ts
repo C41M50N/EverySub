@@ -1,9 +1,3 @@
-/**
- * Writes `fixtures/synthetic-statement.pdf`, a made-up card statement for smart
- * import demos and upload-flow testing. Every name and number is fictional.
- *
- * Usage: bun scripts/generate-synthetic-statement.ts
- */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 

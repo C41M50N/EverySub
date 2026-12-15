@@ -4,11 +4,6 @@ import type { DbTransaction } from '@/lib/db';
 import { subscriptionInvoiceTable } from '@/lib/db/invoice-schema';
 import { subscriptionTable } from '@/lib/db/subscription-schema';
 
-/**
- * Turns inclusion on or off for subscriptions, and applies the same choice to
- * their recorded invoices so it survives deletion. Turning inclusion back on
- * only affects reminders whose send time hasn't passed.
- */
 export async function applyInclusion(
   tx: DbTransaction,
   input: { userId: string; subscriptionIds: string[]; included: boolean; collectionId?: string },
@@ -27,12 +22,14 @@ export async function applyInclusion(
     .update(subscriptionTable)
     .set({
       notificationsIncluded: input.included,
+      // Re-enabling inclusion only affects reminders whose send time hasn't passed.
       ...(input.included ? { remindersEligibleAt: new Date() } : {}),
     })
     .where(and(owned, ne(subscriptionTable.notificationsIncluded, input.included)))
     .returning({ id: subscriptionTable.id });
 
   if (changed.length > 0) {
+    // Mirror inclusion onto recorded invoices so exclusion survives subscription deletion.
     await tx
       .update(subscriptionInvoiceTable)
       .set({ notificationsIncluded: input.included })

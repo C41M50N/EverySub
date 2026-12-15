@@ -24,7 +24,6 @@ export const Route = createFileRoute('/')({
   component: LandingPage,
 });
 
-/** The public marketing page. It's light-only, whatever the app theme. */
 function LandingPage() {
   return (
     <div className="relative flex min-h-screen flex-col items-center bg-white text-ink scheme-light [--gutter:--spacing(5)] sm:[--gutter:--spacing(8)]">

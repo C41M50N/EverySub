@@ -69,21 +69,12 @@ type ImportSubscriptionsDialogProps = {
   collection: ImportTarget;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Files chosen before opening, such as ones dropped on the page, to start with. */
   initialFiles?: File[];
-  /** Called once the reviewed subscriptions are saved, before the dialog closes. */
   onImported?: () => void;
-  /** Where focus goes when the dialog closes. Defaults to the trigger. */
   finalFocus?: React.ComponentProps<typeof DialogContent>['finalFocus'];
-  /** Called once opening or closing, including its animation, finishes. */
   onOpenChangeComplete?: (open: boolean) => void;
 };
 
-/**
- * Imports subscriptions into one collection from an EverySub export or, with
- * smart import, from statements, receipts, and screenshots. Nothing is saved
- * until the user confirms the reviewed rows.
- */
 export function ImportSubscriptionsDialog({
   collection,
   open,
@@ -162,20 +153,14 @@ function ImportDialog({
   const [reviewContext, setReviewContext] = useState<ReviewContext | null>(
     null,
   );
-  // Found rows kept when the review couldn't load, so retrying doesn't need
-  // another smart import run.
   const [unreviewed, setUnreviewed] = useState<ImportCandidate[] | null>(null);
   const [loadingReview, setLoadingReview] = useState(false);
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const runRef = useRef<AbortController | null>(null);
-  // Async steps check this so nothing continues, or uploads, after closing.
   const closedRef = useRef(false);
   const startedWithFilesRef = useRef(false);
-  // Where the candidates under review came from, for analytics.
   const importKindRef = useRef<ExportFileFormat | 'smart'>('json');
 
-  // Also stops work when the parent closes the dialog or it unmounts, such as
-  // after navigating away mid-run.
   useEffect(() => {
     if (!open) {
       return;
@@ -189,9 +174,7 @@ function ImportDialog({
     };
   }, [open]);
 
-  // Files picked before opening go through the same checks as ones dropped
-  // here. Strict Mode remounts before any upload starts, so starting once is
-  // enough: the remount reopens the dialog before the first await resolves.
+  // Guard with a ref so Strict Mode doesn't double-upload: its synchronous remount resets `closedRef` to false before the first await resolves.
   const selectInitialFiles = useEffectEvent(() => {
     void handleSelectFiles(initialFiles);
   });
@@ -233,7 +216,6 @@ function ImportDialog({
     let context: ReviewContext;
 
     try {
-      // Fetched fresh so duplicates and new categories reflect earlier imports.
       const [subscriptions, categories] = await Promise.all([
         queryClient.fetchQuery(
           subscriptionsQueryOptions({ collectionId: collection.id }),
@@ -275,7 +257,6 @@ function ImportDialog({
         parseSubscriptionImport({ content: await file.text(), format }),
       );
     } catch (error) {
-      // Parser errors explain what's wrong with the file.
       setNotice({
         tone: 'error',
         message:
@@ -369,7 +350,6 @@ function ImportDialog({
         });
       }
 
-      // The user cancelled while the response was on its way.
       if (controller.signal.aborted) {
         return;
       }

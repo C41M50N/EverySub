@@ -11,18 +11,11 @@ import { StatementIllustration } from '@/features/onboarding/components/statemen
 import { cn } from '@/lib/utils';
 
 type ImportDropZoneProps = {
-  /** Whether smart import can read statements and screenshots. */
   canReadFiles: boolean;
-  /** Once something is added, importing is pitched at what's been forgotten. */
   hasSubscriptions: boolean;
-  /** Starts an import with the chosen or dropped files. */
   onFiles: (files: File[], trigger: HTMLElement) => void;
 };
 
-/**
- * Onboarding's main way in: files dropped here or chosen with the button go
- * straight to the importer, where nothing is saved until it's reviewed.
- */
 export function ImportDropZone({
   canReadFiles,
   hasSubscriptions,

@@ -98,7 +98,6 @@ function buildOverviewData(content: OverviewContent) {
     currency: CURRENCY,
     previousMonth: {
       month: content.previousMonth.month,
-      // Snapshots of what was scheduled, not confirmed payments.
       basis: 'recorded_scheduled_invoices',
       itemCount: content.previousMonth.itemCount,
       subtotalAmountCents: content.previousMonth.subtotalCents,

@@ -106,10 +106,6 @@ export function Hero() {
   );
 }
 
-/**
- * The app window rises into the blue panel on load, which clips it. On narrow
- * screens the window keeps a readable size and runs off the panel's edge.
- */
 function ProductShot() {
   return (
     <div
@@ -118,6 +114,7 @@ function ProductShot() {
         panelColumn,
       )}
     >
+      {/* Intentional overflow on narrow screens (`min-w-160`) so the screenshot stays legible. */}
       <div className="flex w-full max-w-280 min-w-160 shrink-0 flex-col overflow-clip rounded-t-[14px] border-x border-t border-white/20 bg-white shadow-[0_32px_72px_-16px_#0A1F3A59,0_2px_8px_#0A1F3A26] motion-safe:animate-product-rise">
         <div
           aria-hidden

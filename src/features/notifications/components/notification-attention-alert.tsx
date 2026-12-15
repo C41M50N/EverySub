@@ -5,10 +5,6 @@ import { BellOffIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { notificationDestinationsQueryOptions } from '@/features/notifications/queries';
 
-/**
- * Names every destination that needs the user's attention, such as one paused
- * after a rejection. Renders nothing when all is well.
- */
 export function NotificationAttentionAlert({
   showSettingsLink = true,
 }: {

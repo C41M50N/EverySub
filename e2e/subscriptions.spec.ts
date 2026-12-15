@@ -2,7 +2,7 @@ import { expect, test } from './fixtures';
 import { metricCard } from './locators';
 
 test('a new subscription shows up on the table and in the dashboard totals', async ({ page, signInAsAccount }) => {
-  const { collectionId } = await signInAsAccount({ tracking: [{ name: 'Spotify', costAmount: 1099 }] });
+  const { collectionId } = await signInAsAccount({ tracking: [{ name: 'Spotify', monthlyCostCents: 1099 }] });
 
   // Visit the dashboard first so its cached totals have to be invalidated.
   await page.goto(`/c/${collectionId}/dashboard`);

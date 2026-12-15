@@ -28,7 +28,6 @@ export function useMarkReminderInvitationShown() {
   return useMutation({
     mutationFn: () => markReminderInvitationShown(),
     retry: 3,
-    // Consume the cached invitation only after the server records it.
     onSuccess: () =>
       queryClient.setQueryData<OnboardingData>(onboardingQueryKey, (current) =>
         current ? { ...current, reminderInvitation: null } : current,

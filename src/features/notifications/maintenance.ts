@@ -19,10 +19,6 @@ const DELIVERED_EVENT_RETENTION_DAYS = 180;
 /** Redelivered Resend events arrive within days, not weeks. */
 const RESEND_EVENT_RETENTION_DAYS = 30;
 
-/**
- * A claim only matters while its invoice date could still be reminded about,
- * so claims for long-past occurrences can go.
- */
 const PAST_CLAIM_RETENTION_DAYS = 7;
 
 function daysAgo(now: Date, days: number): Date {

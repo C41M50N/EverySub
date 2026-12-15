@@ -12,11 +12,7 @@ type LogoDevSearchItem = {
   logo_url?: string;
 };
 
-/**
- * Looks up brand domains by name via the logo.dev Search API. Requires the
- * secret key; when it is not configured (or the request fails) we return an
- * empty list so the icon picker degrades to manual domain entry.
- */
+/** Returns `[]` when unconfigured or on API failure so the icon picker degrades to manual entry. */
 export async function searchBrands(query: string): Promise<BrandSearchResult[]> {
   const token = ENV.LOGO_DEV_SECRET_KEY;
   const trimmed = query.trim();

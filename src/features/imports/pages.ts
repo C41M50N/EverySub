@@ -2,11 +2,6 @@ import type { SmartImportMediaType } from '@/features/imports/files';
 
 export class UnreadableFileError extends Error {}
 
-/**
- * Counts pages the way smart import limits them: each image is one page and a
- * PDF counts its real page count. PDF.js is loaded on first use so it stays out
- * of the main client bundle.
- */
 export async function countPages(input: {
   name: string;
   mediaType: SmartImportMediaType;
@@ -16,6 +11,7 @@ export async function countPages(input: {
     return 1;
   }
 
+  // Lazy-load PDF.js so it stays out of the main client bundle.
   const { getDocumentProxy } = await import('unpdf');
   let document: Awaited<ReturnType<typeof getDocumentProxy>>;
 

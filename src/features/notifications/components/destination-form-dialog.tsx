@@ -70,7 +70,6 @@ type DestinationFormDialogProps = {
   onOpenChange: (open: boolean) => void;
 } & (
   | {
-      /** Adds a webhook destination of this type. */
       type: WebhookType;
       destination?: undefined;
       onCreated?: (result: {
@@ -79,14 +78,12 @@ type DestinationFormDialogProps = {
       }) => void;
     }
   | {
-      /** Edits an existing destination. Email can only be renamed. */
       type?: undefined;
       destination: DestinationRecord | null;
       onCreated?: undefined;
     }
 );
 
-/** Adds a Discord or generic webhook, or edits any destination. */
 export function DestinationFormDialog({
   open,
   ...props
@@ -132,7 +129,6 @@ function DestinationForm({
       nextErrors.name = parsedName.error.issues[0]?.message;
     }
 
-    // Editing keeps the saved URL unless a new one is entered.
     const urlCheck =
       type === 'email' || (isEdit && url.trim() === '')
         ? null

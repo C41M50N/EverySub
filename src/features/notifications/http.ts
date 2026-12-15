@@ -6,7 +6,6 @@ import { getIpVersion, isPublicAddress } from '@/features/notifications/url-safe
 
 export const WEBHOOK_TIMEOUT_MS = 10_000;
 
-/** Response bodies are only read for error details, so keep them short. */
 const MAX_RESPONSE_BYTES = 8 * 1024;
 
 export type HttpResult =
@@ -15,7 +14,6 @@ export type HttpResult =
   | { kind: 'timeout' }
   | { kind: 'unsafe_address' };
 
-/** Reads Retry-After as seconds, from either delay-seconds or an HTTP date. */
 export function parseRetryAfter(value: string | string[] | undefined, now = new Date()): number | null {
   const header = Array.isArray(value) ? value[0] : value;
 
@@ -51,14 +49,7 @@ async function resolvePublicAddress(hostname: string): Promise<{ address: string
   return addresses[0];
 }
 
-/**
- * POSTs a body to a user-provided HTTPS URL.
- *
- * DNS is resolved once and every address is checked, then the connection is
- * pinned to a checked address, so a DNS answer that changes between the check
- * and the connection can't redirect the request to an internal host. Redirects
- * are never followed; a 3xx is returned like any other response.
- */
+/** Resolves DNS once, validates every answer, and pins the socket to a checked address to block DNS rebinding. Never follows redirects (returns 3xx as-is). */
 export async function postToWebhook(input: {
   url: string;
   body: string;
@@ -126,7 +117,6 @@ export async function postToWebhook(input: {
 
           received += chunk.length;
 
-          // Stop reading a large body; the status is all that matters.
           if (received >= MAX_RESPONSE_BYTES) {
             response.destroy();
             finishWithResponse();

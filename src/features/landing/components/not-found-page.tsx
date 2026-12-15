@@ -13,10 +13,6 @@ import {
 } from '@/features/landing/styles';
 import { cn } from '@/lib/utils';
 
-/**
- * The receipt's barcode, as alternating bar and gap widths in pixels, read
- * left to right across a 264×40 box.
- */
 const BARCODE_RUNS =
   '1311412221131112123223423122321121232233124212224222222222111213132112314232332221423131231213121342234221111313133143432313222';
 
@@ -30,7 +26,6 @@ const BARCODE_PATH = [...BARCODE_RUNS].reduce<{ x: number; path: string }>(
   { x: 0, path: '' },
 ).path;
 
-/** The torn bottom edge: 32 teeth, each 10px wide and 9px deep. */
 const TORN_EDGE_POINTS = [
   '0,0 320,0',
   ...Array.from(
@@ -39,10 +34,6 @@ const TORN_EDGE_POINTS = [
   ),
 ].join(' ');
 
-/**
- * Shown for any URL that doesn't match a page. It's light-only, like the
- * landing page.
- */
 export function NotFoundPage() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-between gap-12 bg-white py-4 text-ink scheme-light [--gutter:--spacing(5)] sm:py-10 sm:[--gutter:--spacing(8)]">
@@ -106,12 +97,9 @@ export function NotFoundPage() {
   );
 }
 
-/**
- * A till receipt for the missing page. It prints the time it was viewed, which
- * waits for hydration since the server doesn't know the visitor's time zone.
- */
 function Receipt() {
   const pathname = useLocation({ select: (location) => location.pathname });
+  // Wait for hydration before formatting local time to avoid an SSR time zone mismatch.
   const hydrated = useHydrated();
   const [printedAt] = useState(() => new Date());
 

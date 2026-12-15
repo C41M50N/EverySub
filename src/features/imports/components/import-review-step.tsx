@@ -122,8 +122,6 @@ export function ImportReviewStep({
   const summary = summarizeSelection(selectedItems);
   const overLimit = summary.count > MAX_IMPORT_ITEMS;
 
-  // Review rows refer to categories by name, so the form's category options
-  // use the name key as their ID.
   const categoryOptions = useMemo<CategoryOption[]>(
     () =>
       dedupeCategoryNames([
@@ -333,7 +331,6 @@ export function ImportReviewStep({
   );
 }
 
-// Column headers stay visible while the table scrolls.
 function ColumnHead({
   className,
   ...props

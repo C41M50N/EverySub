@@ -20,7 +20,6 @@ import { formatInvoiceDistance } from '@/features/subscriptions/format';
 type InvoiceListCardProps = {
   title: string;
   description: string;
-  /** Which Invoices page view the "View all" link opens. */
   view: InvoiceView;
   collectionId: string;
   invoices: InvoiceItem[];
@@ -31,14 +30,6 @@ type InvoiceListCardProps = {
   now: Date;
 };
 
-/**
- * Compact invoice list shared by the upcoming and recently recorded cards.
- *
- * Rows are intentionally denser than the Invoices table: icon, name, relative
- * date, amount. Anything more belongs on the Invoices page the header links to.
- * The list scrolls past a fixed height so a busy window can't stretch the card,
- * and shrinks below it when the card is given less room.
- */
 export function InvoiceListCard({
   title,
   description,
