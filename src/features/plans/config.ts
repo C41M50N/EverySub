@@ -90,7 +90,9 @@ export function getCollectionLimitMessage(plan: PlanTier): string {
   const { maxCollections } = getPlanLimits(plan);
 
   if (plan === 'free') {
-    return `The Free plan includes ${maxCollections} ${maxCollections === 1 ? 'collection' : 'collections'}. Upgrade to Pro for unlimited collections.`;
+    const proMax = PLAN_LIMITS.pro.maxCollections;
+
+    return `The Free plan includes ${maxCollections} ${maxCollections === 1 ? 'collection' : 'collections'}. Upgrade to Pro for up to ${proMax} collections.`;
   }
 
   return `You can have up to ${maxCollections} collections.`;

@@ -12,7 +12,7 @@ import {
   listMyCollections,
   renameMyCollection,
 } from '@/features/collections/server';
-import { getMySmartImportUsage } from '@/features/imports/server';
+import { getMySmartImportUsage, startSmartImportRun } from '@/features/imports/server';
 import { deliverDueNotifications } from '@/features/notifications/delivery';
 import { scheduleDueNotifications } from '@/features/notifications/scheduler';
 import {
@@ -109,7 +109,7 @@ it('enforces collection limits for Free, downgrade preservation, and concurrent 
   const freeUser = await seedAccount();
 
   await expect(createMyCollection({ userId: freeUser.userId, name: 'Work', plan: 'free' })).rejects.toThrow(
-    'The Free plan includes 1 collection. Upgrade to Pro for unlimited collections.',
+    'The Free plan includes 1 collection. Upgrade to Pro for up to 25 collections.',
   );
   await expect(
     duplicateMyCollection({ userId: freeUser.userId, collectionId: freeUser.collectionId, plan: 'free' }),
@@ -174,29 +174,32 @@ it('enforces per-collection and per-account subscription caps across create, imp
     }),
   ).rejects.toThrow('A collection can hold up to 250 subscriptions.');
 
-  // Creating 1 succeeds (now at 250), then the 251st fails.
-  await createMySubscription({
-    userId: account.userId,
-    collectionId: account.collectionId,
-    name: 'Sub 250',
-    iconRef: 'example.com',
-    costAmount: 1000,
-    costFrequency: 'monthly',
-    nextInvoiceDate: '2026-12-01',
-    plan: 'pro',
-  });
-  await expect(
+  // Two concurrent creates at 249 of 250 serialize: only one lands in Personal.
+  await openSpareConnections();
+  const concurrentCreates = await Promise.allSettled([
     createMySubscription({
       userId: account.userId,
       collectionId: account.collectionId,
-      name: 'Sub 251',
+      name: 'Sub 250 A',
       iconRef: 'example.com',
       costAmount: 1000,
       costFrequency: 'monthly',
       nextInvoiceDate: '2026-12-01',
       plan: 'pro',
     }),
-  ).rejects.toThrow('A collection can hold up to 250 subscriptions.');
+    createMySubscription({
+      userId: account.userId,
+      collectionId: account.collectionId,
+      name: 'Sub 250 B',
+      iconRef: 'example.com',
+      costAmount: 1000,
+      costFrequency: 'monthly',
+      nextInvoiceDate: '2026-12-01',
+      plan: 'pro',
+    }),
+  ]);
+  expect(concurrentCreates.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(concurrentCreates.filter((r) => r.status === 'rejected')).toHaveLength(1);
 
   // Moving a subscription into a full collection is also rejected.
   const movable = await createMySubscription({
@@ -541,4 +544,22 @@ it('evaluates Free lifetime and Pro monthly smart import quotas from ai_usage ro
   const proUsage = await getMySmartImportUsage(account.userId, { plan: 'pro', now });
   // Only 1 run is in the last 30 days, so Pro still has its full daily window of 5.
   expect(proUsage).toEqual({ status: 'available', successesRemaining: 5, window: 'day' });
+
+  // Concurrent run reservations on a Free user with 1 starter run left: only 1 can start.
+  const freeStarter = await seedAccount();
+  await db.insert(aiUsageTable).values({
+    userId: freeStarter.userId,
+    feature: 'smart_import',
+    status: 'succeeded',
+    createdAt: new Date(Date.now() - 40 * day),
+    metadata: meta,
+  });
+
+  await openSpareConnections();
+  const reservations = await Promise.allSettled([
+    startSmartImportRun(freeStarter.userId, meta, PLAN_LIMITS.free.smartImport),
+    startSmartImportRun(freeStarter.userId, meta, PLAN_LIMITS.free.smartImport),
+  ]);
+  expect(reservations.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(reservations.filter((r) => r.status === 'rejected')).toHaveLength(1);
 });

@@ -102,7 +102,7 @@ export async function getMySmartImportStatus(
   return { configured: true, usage: await getMySmartImportUsage(userId, options) };
 }
 
-async function startSmartImportRun(
+export async function startSmartImportRun(
   userId: string,
   metadata: SmartImportUsageMetadata,
   limits: SmartImportPlanLimits,

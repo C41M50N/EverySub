@@ -33,7 +33,9 @@ const PLANS: Plan[] = [
     period: 'forever',
     cta: 'Start free',
     features: [
-      { label: 'Unlimited subscriptions in one collection' },
+      {
+        label: `Up to ${PLAN_LIMITS.free.maxSubscriptionsPerCollection} subscriptions in one collection`,
+      },
       { label: 'Dashboard, totals, and category breakdown' },
       { label: 'Upcoming calendar and invoice history' },
       { label: 'JSON and CSV import and export' },
@@ -52,7 +54,9 @@ const PLANS: Plan[] = [
     featured: true,
     intro: 'Everything in Free, plus:',
     features: [
-      { label: 'Unlimited collections' },
+      {
+        label: `Up to ${PLAN_LIMITS.pro.maxCollections} collections and ${PLAN_LIMITS.pro.maxSubscriptions} subscriptions`,
+      },
       { label: 'Renewal reminders and monthly overviews' },
       { label: 'Email, Discord, and webhook delivery' },
       { label: `Up to ${PRO_MONTHLY_IMPORTS} smart imports a month` },
