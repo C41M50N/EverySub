@@ -1,17 +1,13 @@
-export const TEST_NOTIFICATION_WINDOW_MS = 60 * 60 * 1000;
+const TEST_NOTIFICATION_WINDOW_MS = 60 * 60 * 1000;
 
-export type TestRateLimitToken = { timestamp: number };
+type TestRateLimitToken = { timestamp: number };
 
 export type TestRateLimiter = {
   tryConsume: (userId: string, limit: number, now: Date) => TestRateLimitToken | null;
   release: (userId: string, token: TestRateLimitToken) => void;
 };
 
-/**
- * In-memory per-user sliding window limiter for test notifications.
- * Runs alongside the database-backed per-destination cooldown so rapid test
- * sends across destinations still hit an hourly guardrail without a migration.
- */
+/** Intentionally in-memory: complements the DB-backed per-destination cooldown to cap rapid test sends across destinations. */
 export function createTestRateLimiter(windowMs = TEST_NOTIFICATION_WINDOW_MS): TestRateLimiter {
   const sendsByUser = new Map<string, TestRateLimitToken[]>();
 

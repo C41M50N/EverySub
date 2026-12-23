@@ -9,7 +9,7 @@ export type PlanSummary = {
   limits: PlanLimits;
 };
 
-export function getDefaultPlan(): PlanTier {
+function getDefaultPlan(): PlanTier {
   const configured = ENV.DEFAULT_PLAN?.trim().toLowerCase();
 
   if (isPlanTier(configured)) {
@@ -37,10 +37,7 @@ async function readDevPlanOverride(): Promise<PlanTier | null> {
   }
 }
 
-/**
- * Resolves the active plan tier for a user.
- * Replaced by Polar subscription lookup in the billing PR.
- */
+/** Stubbed until Polar subscription lookup is connected. */
 export async function getUserPlan(_userId: string): Promise<PlanTier> {
   return (await readDevPlanOverride()) ?? getDefaultPlan();
 }

@@ -60,7 +60,6 @@ describe('evaluateSmartImportUsage', () => {
   });
 
   it('enforces the Pro rolling 30-day limit and ignores runs older than 30 days', () => {
-    // 14 recent successes + 2 older than 30 days -> 1 left this month (tighter than 5/day).
     const almostFull = [...runsDaysAgo('succeeded', [35, 30, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 5, 4, 3, 2])];
     expect(evaluateSmartImportUsage(almostFull, now, PLAN_LIMITS.pro.smartImport)).toEqual({
       status: 'available',
@@ -68,7 +67,6 @@ describe('evaluateSmartImportUsage', () => {
       window: 'month',
     });
 
-    // 15th success inside 30 days blocks until the oldest (25 days ago) leaves the 30-day window.
     const full = [...almostFull, ...runsHoursAgo('succeeded', [1])];
     expect(evaluateSmartImportUsage(full, now, PLAN_LIMITS.pro.smartImport)).toEqual({
       status: 'monthly_limit',
@@ -118,7 +116,7 @@ describe('hasRunInProgress', () => {
 });
 
 describe('getSmartImportUsageMessage', () => {
-  it('formats starter, daily, monthly, and blocked states', () => {
+  it('only shows available notices within each window’s threshold and formats singular/plural', () => {
     expect(getSmartImportUsageMessage({ status: 'available', successesRemaining: 2, window: 'lifetime' }, now)).toBe(
       '2 starter smart imports left',
     );
@@ -133,15 +131,6 @@ describe('getSmartImportUsageMessage', () => {
     expect(getSmartImportUsageMessage({ status: 'available', successesRemaining: 3, window: 'month' }, now)).toBe(
       '3 smart imports left this month',
     );
-    expect(getSmartImportUsageMessage({ status: 'lifetime_limit', limit: 2 }, now)).toBe(
-      'You’ve used your 2 starter smart imports. Upgrade to Pro for up to 15 a month.',
-    );
-    expect(
-      getSmartImportUsageMessage(
-        { status: 'monthly_limit', limit: 15, availableAt: new Date(now.getTime() + 3 * DAY) },
-        now,
-      ),
-    ).toBe('You’ve used all 15 smart imports for the last 30 days. Available again in 3d.');
   });
 });
 

@@ -91,15 +91,12 @@ export async function getMySmartImportUsage(
   return evaluateSmartImportUsage(runs, now, limits);
 }
 
-export async function getMySmartImportStatus(
-  userId: string,
-  options: { plan?: PlanTier; now?: Date } = {},
-): Promise<SmartImportStatus> {
+export async function getMySmartImportStatus(userId: string): Promise<SmartImportStatus> {
   if (!isSmartImportConfigured()) {
     return { configured: false, usage: null };
   }
 
-  return { configured: true, usage: await getMySmartImportUsage(userId, options) };
+  return { configured: true, usage: await getMySmartImportUsage(userId) };
 }
 
 export async function startSmartImportRun(

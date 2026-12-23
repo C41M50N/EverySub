@@ -15,13 +15,10 @@ export const PLAN_PRICING = {
 } as const;
 
 export type SmartImportPlanLimits = {
-  /** Total successful smart imports allowed across the account's lifetime (`null` when billed monthly instead). */
   lifetimeSuccesses: number | null;
-  /** Successful smart imports allowed in a rolling 30-day period (`null` when capped by lifetime instead). */
+  /** Rolling 30-day window. */
   monthlySuccesses: number | null;
-  /** Rolling 24-hour burst guardrail on successful runs. */
   dailySuccesses: number;
-  /** Rolling 24-hour burst guardrail on total attempts of any status. */
   dailyAttempts: number;
 };
 
