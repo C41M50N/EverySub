@@ -600,6 +600,10 @@ export async function moveMySubscriptions(input: {
       throw new Error('Collection not found');
     }
 
+    // Acquire the per-user advisory lock before any row locks on subscriptions
+    // to keep lock ordering consistent with create, import, and duplicate.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`subscriptions:${input.userId}`}))`);
+
     const subscriptionFilter = and(
       eq(subscriptionTable.userId, input.userId),
       inArray(subscriptionTable.id, input.subscriptionIds),

@@ -27,7 +27,7 @@ import {
   updateMyDestination,
 } from '@/features/notifications/server';
 import { createTestRateLimiter } from '@/features/notifications/test-rate-limit';
-import { getMyOnboarding } from '@/features/onboarding/server';
+import { getMyOnboarding, setUpMyAccount } from '@/features/onboarding/server';
 import { PLAN_LIMITS } from '@/features/plans/config';
 import type { ImportSubscriptionItem } from '@/features/subscriptions/schema';
 import { createMySubscription, importMySubscriptions, moveMySubscriptions } from '@/features/subscriptions/server';
@@ -43,7 +43,7 @@ import {
 } from '@/lib/db/notification-schema';
 import { subscriptionTable } from '@/lib/db/subscription-schema';
 import { UserFacingError } from '@/lib/errors';
-import { seedAccount } from '@/test/db';
+import { seedAccount, seedUser } from '@/test/db';
 
 const { lookup, request } = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn() }));
 
@@ -145,6 +145,15 @@ it('enforces collection limits for Free, downgrade preservation, and concurrent 
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
   expect(await listMyCollections(proUser.userId)).toHaveLength(PLAN_LIMITS.pro.maxCollections);
+
+  // Racing initial setup with createMyCollection on a brand-new Free user leaves only 1 collection.
+  const brandNew = await seedUser();
+  await openSpareConnections();
+  await Promise.allSettled([
+    setUpMyAccount({ userId: brandNew.id, timeZone: 'America/New_York' }),
+    createMyCollection({ userId: brandNew.id, name: 'Work', plan: 'free' }),
+  ]);
+  expect(await listMyCollections(brandNew.id)).toHaveLength(1);
 });
 
 it('enforces per-collection and per-account subscription caps across create, import, move, and duplicate', async () => {

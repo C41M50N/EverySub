@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
 import { INITIAL_COLLECTION_NAME } from '@/features/collections/schema';
 import { getMyCollection, insertCollection } from '@/features/collections/server';
@@ -61,6 +61,10 @@ export async function setUpMyAccount(input: { userId: string; timeZone?: string 
       .from(onboardingTable)
       .where(eq(onboardingTable.userId, input.userId))
       .for('update');
+
+    // Serializes setup with collection creation so a Free account can't race
+    // first-visit setup and createMyCollection to end up with two collections.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`collections:${input.userId}`}))`);
 
     // Matches the order collections are listed in, so this is the one
     // /dashboard opens.
