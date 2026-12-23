@@ -57,7 +57,12 @@ export function useMoveSubscriptionsWithFeedback() {
               : `Moved ${count} subscriptions to ${target.name}`,
           );
         },
-        () => toast.error('Failed to move. Refresh and try again.'),
+        (error) =>
+          toast.error(
+            error instanceof Error && error.message
+              ? error.message
+              : 'Failed to move. Refresh and try again.',
+          ),
       );
     },
     [moveSubscriptions],

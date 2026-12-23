@@ -36,7 +36,9 @@ export function OnboardingPanel({
 }: OnboardingPanelProps) {
   const { data: smartImport } = useQuery(smartImportStatusQueryOptions());
   // Until the status loads, describe the full importer, as the importer does.
-  const canReadFiles = smartImport?.configured ?? true;
+  const canReadFiles = smartImport
+    ? smartImport.configured && smartImport.usage?.status === 'available'
+    : true;
   const count = subscriptions.length;
   const hasSubscriptions = count > 0;
 

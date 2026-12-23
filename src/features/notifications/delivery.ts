@@ -12,6 +12,8 @@ import {
 } from '@/features/notifications/delivery-policy';
 import { getEmailAvailability } from '@/features/notifications/resend';
 import { prepareDelivery } from '@/features/notifications/transports';
+import { getPlanLimits, type PlanTier } from '@/features/plans/config';
+import { getUserPlan } from '@/features/plans/server';
 import { generateId } from '@/lib/data-utils';
 import { db } from '@/lib/db';
 import { user } from '@/lib/db/auth-schema';
@@ -213,7 +215,11 @@ async function recordOutcome(input: {
 
 type AttemptStatus = keyof Omit<DeliveryRunResult, 'attempted'>;
 
-async function attemptEvent(event: ClaimedEvent, clock: () => Date): Promise<AttemptStatus> {
+async function attemptEvent(
+  event: ClaimedEvent,
+  clock: () => Date,
+  resolvePlan: (userId: string) => Promise<PlanTier>,
+): Promise<AttemptStatus> {
   const startedAt = clock();
 
   if (event.attemptCount > MAX_DELIVERY_ATTEMPTS) {
@@ -225,6 +231,13 @@ async function attemptEvent(event: ClaimedEvent, clock: () => Date): Promise<Att
       clock(),
     );
     return 'failed';
+  }
+
+  const plan = await resolvePlan(event.userId);
+
+  if (!getPlanLimits(plan).notificationsEnabled) {
+    await closeWithoutSending(event, 'cancelled', 'Notifications are paused on the Free plan.', startedAt, clock());
+    return 'cancelled';
   }
 
   const row = await loadDestination(event);
@@ -310,9 +323,10 @@ async function attemptEvent(event: ClaimedEvent, clock: () => Date): Promise<Att
 }
 
 export async function deliverDueNotifications(
-  options: { clock?: () => Date; limit?: number } = {},
+  options: { clock?: () => Date; limit?: number; getPlan?: (userId: string) => Promise<PlanTier> } = {},
 ): Promise<DeliveryRunResult> {
   const clock = options.clock ?? (() => new Date());
+  const resolvePlan = options.getPlan ?? getUserPlan;
   const result: DeliveryRunResult = { attempted: 0, succeeded: 0, retrying: 0, failed: 0, cancelled: 0, skipped: 0 };
 
   for (let index = 0; index < (options.limit ?? MAX_EVENTS_PER_RUN); index += 1) {
@@ -325,7 +339,7 @@ export async function deliverDueNotifications(
     result.attempted += 1;
 
     try {
-      result[await attemptEvent(event, clock)] += 1;
+      result[await attemptEvent(event, clock, resolvePlan)] += 1;
     } catch (error) {
       // Log the error type only: raw error messages could carry user or destination data.
       console.error(`Notification event ${event.id} attempt failed: ${describeErrorSafely(error)}`);

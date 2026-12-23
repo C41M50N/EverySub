@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, or, sql } from 'drizzle-orm';
 
 import { listMyCategories } from '@/features/categories/server';
 import { getMyCollection } from '@/features/collections/server';
@@ -20,14 +20,17 @@ import {
 } from '@/features/imports/smart-import/agent';
 import { candidatesFromAgentOutput } from '@/features/imports/smart-import/candidates';
 import {
+  DAILY_USAGE_WINDOW_MS,
   evaluateSmartImportUsage,
   getSmartImportUsageMessage,
   hasRunInProgress,
+  MONTHLY_USAGE_WINDOW_MS,
   RUN_IN_PROGRESS_MESSAGE,
   type SmartImportUsage,
-  USAGE_WINDOW_MS,
 } from '@/features/imports/usage';
 import { toDateKey } from '@/features/invoices/domain';
+import { getPlanLimits, type PlanTier, type SmartImportPlanLimits } from '@/features/plans/config';
+import { getUserPlan } from '@/features/plans/server';
 import { db, type DbExecutor } from '@/lib/db';
 import { aiUsageTable, type AiUsageStatus, type SmartImportUsageMetadata } from '@/lib/db/ai-usage-schema';
 import { UserFacingError } from '@/lib/errors';
@@ -47,11 +50,23 @@ export type SmartImportResponse =
 
 const SMART_IMPORT_FAILED_MESSAGE = 'Smart import failed. Try again.';
 
-function areUsageLimitsEnforced(): boolean {
-  return !import.meta.env.DEV;
-}
+async function listSmartImportRuns(executor: DbExecutor, userId: string, now: Date, limits: SmartImportPlanLimits) {
+  if (limits.lifetimeSuccesses !== null) {
+    return executor
+      .select({ status: aiUsageTable.status, createdAt: aiUsageTable.createdAt })
+      .from(aiUsageTable)
+      .where(
+        and(
+          eq(aiUsageTable.userId, userId),
+          eq(aiUsageTable.feature, 'smart_import'),
+          or(
+            eq(aiUsageTable.status, 'succeeded'),
+            gt(aiUsageTable.createdAt, new Date(now.getTime() - DAILY_USAGE_WINDOW_MS)),
+          ),
+        ),
+      );
+  }
 
-async function listRecentSmartImportRuns(executor: DbExecutor, userId: string, now: Date) {
   return executor
     .select({ status: aiUsageTable.status, createdAt: aiUsageTable.createdAt })
     .from(aiUsageTable)
@@ -59,9 +74,21 @@ async function listRecentSmartImportRuns(executor: DbExecutor, userId: string, n
       and(
         eq(aiUsageTable.userId, userId),
         eq(aiUsageTable.feature, 'smart_import'),
-        gt(aiUsageTable.createdAt, new Date(now.getTime() - USAGE_WINDOW_MS)),
+        gt(aiUsageTable.createdAt, new Date(now.getTime() - MONTHLY_USAGE_WINDOW_MS)),
       ),
     );
+}
+
+export async function getMySmartImportUsage(
+  userId: string,
+  options: { plan?: PlanTier; now?: Date } = {},
+): Promise<SmartImportUsage> {
+  const now = options.now ?? new Date();
+  const plan = options.plan ?? (await getUserPlan(userId));
+  const limits = getPlanLimits(plan).smartImport;
+  const runs = await listSmartImportRuns(db, userId, now, limits);
+
+  return evaluateSmartImportUsage(runs, now, limits);
 }
 
 export async function getMySmartImportStatus(userId: string): Promise<SmartImportStatus> {
@@ -69,33 +96,28 @@ export async function getMySmartImportStatus(userId: string): Promise<SmartImpor
     return { configured: false, usage: null };
   }
 
-  if (!areUsageLimitsEnforced()) {
-    return { configured: true, usage: { status: 'available', successesRemaining: null } };
-  }
-
-  const now = new Date();
-  const runs = await listRecentSmartImportRuns(db, userId, now);
-
-  return { configured: true, usage: evaluateSmartImportUsage(runs, now) };
+  return { configured: true, usage: await getMySmartImportUsage(userId) };
 }
 
-async function startSmartImportRun(userId: string, metadata: SmartImportUsageMetadata): Promise<string> {
+export async function startSmartImportRun(
+  userId: string,
+  metadata: SmartImportUsageMetadata,
+  limits: SmartImportPlanLimits,
+): Promise<string> {
   return db.transaction(async (tx) => {
-    if (areUsageLimitsEnforced()) {
-      // Serialize per user and allow only one in-flight run so parallel requests can't all pass the success limit before any finishes.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ai_usage:smart_import:${userId}`}))`);
+    // Serialize per user and allow only one in-flight run so parallel requests can't all pass the success limit before any finishes.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`ai_usage:smart_import:${userId}`}))`);
 
-      const now = new Date();
-      const runs = await listRecentSmartImportRuns(tx, userId, now);
-      const usage = evaluateSmartImportUsage(runs, now);
+    const now = new Date();
+    const runs = await listSmartImportRuns(tx, userId, now, limits);
+    const usage = evaluateSmartImportUsage(runs, now, limits);
 
-      if (usage.status !== 'available') {
-        throw new UserFacingError(getSmartImportUsageMessage(usage, now) ?? SMART_IMPORT_FAILED_MESSAGE);
-      }
+    if (usage.status !== 'available') {
+      throw new UserFacingError(getSmartImportUsageMessage(usage, now) ?? SMART_IMPORT_FAILED_MESSAGE);
+    }
 
-      if (hasRunInProgress(runs, now)) {
-        throw new UserFacingError(RUN_IN_PROGRESS_MESSAGE);
-      }
+    if (hasRunInProgress(runs, now)) {
+      throw new UserFacingError(RUN_IN_PROGRESS_MESSAGE);
     }
 
     const [run] = await tx
@@ -182,6 +204,7 @@ export async function runMySmartImport(input: {
   collectionId: string;
   files: File[];
   abortSignal: AbortSignal;
+  plan?: PlanTier;
 }): Promise<SmartImportResult> {
   const collection = await getMyCollection(input.userId, input.collectionId);
 
@@ -193,6 +216,9 @@ export async function runMySmartImport(input: {
     throw new UserFacingError('Smart import isn’t configured.');
   }
 
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  const limits = getPlanLimits(plan).smartImport;
+
   // Files rejected here never reach the provider or count toward usage limits.
   const { files, pageCount } = await readSmartImportFiles(input.files);
   const categories = (await listMyCategories(input.userId, input.collectionId)).map((category) => category.name);
@@ -202,7 +228,7 @@ export async function runMySmartImport(input: {
     fileCount: files.length,
     pageCount,
   };
-  const runId = await startSmartImportRun(input.userId, baseMetadata);
+  const runId = await startSmartImportRun(input.userId, baseMetadata, limits);
   const startedAt = Date.now();
   const today = toDateKey(new Date());
 

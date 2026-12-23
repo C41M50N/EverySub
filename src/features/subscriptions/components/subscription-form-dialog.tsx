@@ -272,7 +272,8 @@ function SubscriptionForm({
       { collectionId, name },
       {
         onSuccess: (category) => update('categoryId', category.id),
-        onError: () => toast.error('Failed to add category'),
+        onError: (mutationError) =>
+          toast.error(mutationError.message || 'Failed to add category'),
       },
     );
   }
@@ -383,7 +384,8 @@ function SubscriptionForm({
         onOpenChange(false);
         onCreated?.();
       },
-      onError: () => toast.error('Failed to add subscription'),
+      onError: (mutationError) =>
+        toast.error(mutationError.message || 'Failed to add subscription'),
     });
   }
 

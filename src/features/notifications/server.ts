@@ -1,16 +1,25 @@
 import { lookup } from 'node:dns/promises';
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { getManageNotificationsUrl } from '@/features/notifications/delivery';
 import { applyInclusion } from '@/features/notifications/inclusion';
 import { getEmailAvailability, type EmailAvailability } from '@/features/notifications/resend';
 import { buildTestOverview, buildTestReminder } from '@/features/notifications/samples';
 import { generateSigningSecret, getUnexpiredSecrets, retireSecret } from '@/features/notifications/signing';
+import { createTestRateLimiter, type TestRateLimiter } from '@/features/notifications/test-rate-limit';
 import { normalizeTimeZone, toLocalDateKey } from '@/features/notifications/time';
 import { prepareDelivery } from '@/features/notifications/transports';
 import { checkWebhookUrl, isPublicAddress, maskWebhookUrl } from '@/features/notifications/url-safety';
 import { getUserTimeZone } from '@/features/notifications/user-time-zone';
+import {
+  getPlanLimits,
+  getTestNotificationRateLimitMessage,
+  getWebhookDestinationLimitMessage,
+  NOTIFICATIONS_PRO_MESSAGE,
+  type PlanTier,
+} from '@/features/plans/config';
+import { getUserPlan } from '@/features/plans/server';
 import { generateId } from '@/lib/data-utils';
 import { db, type DbExecutor } from '@/lib/db';
 import { user } from '@/lib/db/auth-schema';
@@ -30,6 +39,14 @@ import { subscriptionTable } from '@/lib/db/subscription-schema';
 import { UserFacingError } from '@/lib/errors';
 
 const TEST_COOLDOWN_MS = 10_000;
+
+const defaultTestRateLimiter = createTestRateLimiter();
+
+function assertNotificationsEnabled(plan: PlanTier) {
+  if (!getPlanLimits(plan).notificationsEnabled) {
+    throw new UserFacingError(NOTIFICATIONS_PRO_MESSAGE);
+  }
+}
 
 type Destination = typeof notificationDestinationTable.$inferSelect;
 
@@ -227,15 +244,25 @@ export async function listMyDestinations(userId: string) {
   );
 }
 
-export async function getMyNotificationSettings(userId: string) {
-  const [schedule, account, destinations, email] = await Promise.all([
+export async function getMyNotificationSettings(userId: string, plan?: PlanTier) {
+  const [resolvedPlan, schedule, account, destinations, email] = await Promise.all([
+    plan ? Promise.resolve(plan) : getUserPlan(userId),
     getSchedule(userId),
     getAccount(userId),
     listMyDestinations(userId),
     getEmailAvailability(),
   ]);
+  const limits = getPlanLimits(resolvedPlan);
 
-  return { schedule, account, email, destinations };
+  return {
+    plan: resolvedPlan,
+    notificationsEnabled: limits.notificationsEnabled,
+    maxWebhookDestinations: limits.maxWebhookDestinations,
+    schedule,
+    account,
+    email,
+    destinations,
+  };
 }
 
 export async function saveMySchedule(input: { userId: string; timeZone: string; reminderLeadDays: number }) {
@@ -311,19 +338,45 @@ export async function createMyWebhookDestination(input: {
   type: 'webhook' | 'discord';
   name: string;
   url: string;
+  plan?: PlanTier;
 }) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  assertNotificationsEnabled(plan);
+
+  const { maxWebhookDestinations } = getPlanLimits(plan);
   const webhookUrl = await validateWebhookUrl(input.url, input.type);
   const signingSecret = input.type === 'webhook' ? generateSigningSecret() : null;
 
-  const [destination] = await db
-    .insert(notificationDestinationTable)
-    .values({ userId: input.userId, type: input.type, name: input.name, webhookUrl, signingSecret })
-    .returning({ id: notificationDestinationTable.id });
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`notification_destinations:${input.userId}`}))`);
 
-  return { destinationId: destination.id, signingSecret };
+    const [{ existingCount }] = await tx
+      .select({ existingCount: count() })
+      .from(notificationDestinationTable)
+      .where(
+        and(
+          eq(notificationDestinationTable.userId, input.userId),
+          inArray(notificationDestinationTable.type, ['webhook', 'discord']),
+        ),
+      );
+
+    if (existingCount >= maxWebhookDestinations) {
+      throw new UserFacingError(getWebhookDestinationLimitMessage(maxWebhookDestinations));
+    }
+
+    const [destination] = await tx
+      .insert(notificationDestinationTable)
+      .values({ userId: input.userId, type: input.type, name: input.name, webhookUrl, signingSecret })
+      .returning({ id: notificationDestinationTable.id });
+
+    return { destinationId: destination.id, signingSecret };
+  });
 }
 
-export async function createMyEmailDestination(input: { userId: string; name: string }) {
+export async function createMyEmailDestination(input: { userId: string; name: string; plan?: PlanTier }) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  assertNotificationsEnabled(plan);
+
   const email = await getEmailAvailability();
 
   if (!email.available) {
@@ -348,7 +401,11 @@ export async function updateMyDestination(input: {
   destinationId: string;
   name: string;
   url?: string;
+  plan?: PlanTier;
 }) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  assertNotificationsEnabled(plan);
+
   const destination = await getOwnedDestination(input.userId, input.destinationId);
   const webhookUrl =
     input.url && destination.type !== 'email' ? await validateWebhookUrl(input.url, destination.type) : undefined;
@@ -359,7 +416,17 @@ export async function updateMyDestination(input: {
     .where(eq(notificationDestinationTable.id, destination.id));
 }
 
-export async function setMyDestinationPaused(input: { userId: string; destinationId: string; paused: boolean }) {
+export async function setMyDestinationPaused(input: {
+  userId: string;
+  destinationId: string;
+  paused: boolean;
+  plan?: PlanTier;
+}) {
+  if (!input.paused) {
+    const plan = input.plan ?? (await getUserPlan(input.userId));
+    assertNotificationsEnabled(plan);
+  }
+
   const destination = await getOwnedDestination(input.userId, input.destinationId);
 
   await db
@@ -372,7 +439,10 @@ export async function setMyDestinationPaused(input: { userId: string; destinatio
     .where(eq(notificationDestinationTable.id, destination.id));
 }
 
-export async function rotateMySigningSecret(input: { userId: string; destinationId: string }) {
+export async function rotateMySigningSecret(input: { userId: string; destinationId: string; plan?: PlanTier }) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  assertNotificationsEnabled(plan);
+
   // Rotations are serialized so each one retires the secret it replaces.
   return db.transaction(async (tx) => {
     const [destination] = await tx
@@ -428,26 +498,52 @@ export async function deleteMyDestination(input: { userId: string; destinationId
 }
 
 /** Sends clearly labeled sample data. Doesn't change the destination's delivery health. */
-export async function sendMyTestNotification(input: { userId: string; destinationId: string; kind: NotificationKind }) {
-  const now = new Date();
-  const [destination] = await db
-    .update(notificationDestinationTable)
-    .set({ lastTestAt: now })
-    .where(
-      and(
-        eq(notificationDestinationTable.userId, input.userId),
-        eq(notificationDestinationTable.id, input.destinationId),
-        or(
-          isNull(notificationDestinationTable.lastTestAt),
-          lt(notificationDestinationTable.lastTestAt, new Date(now.getTime() - TEST_COOLDOWN_MS)),
-        ),
-      ),
-    )
-    .returning();
+export async function sendMyTestNotification(input: {
+  userId: string;
+  destinationId: string;
+  kind: NotificationKind;
+  plan?: PlanTier;
+  now?: Date;
+  rateLimiter?: TestRateLimiter;
+}) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  assertNotificationsEnabled(plan);
 
-  if (!destination) {
-    await getOwnedDestination(input.userId, input.destinationId);
-    throw new UserFacingError('Wait a few seconds before sending another test');
+  const { maxTestNotificationsPerHour } = getPlanLimits(plan);
+  const now = input.now ?? new Date();
+  const rateLimiter = input.rateLimiter ?? defaultTestRateLimiter;
+
+  const token = rateLimiter.tryConsume(input.userId, maxTestNotificationsPerHour, now);
+
+  if (!token) {
+    throw new UserFacingError(getTestNotificationRateLimitMessage(maxTestNotificationsPerHour));
+  }
+
+  let destination: Destination | undefined;
+
+  try {
+    [destination] = await db
+      .update(notificationDestinationTable)
+      .set({ lastTestAt: now })
+      .where(
+        and(
+          eq(notificationDestinationTable.userId, input.userId),
+          eq(notificationDestinationTable.id, input.destinationId),
+          or(
+            isNull(notificationDestinationTable.lastTestAt),
+            lt(notificationDestinationTable.lastTestAt, new Date(now.getTime() - TEST_COOLDOWN_MS)),
+          ),
+        ),
+      )
+      .returning();
+
+    if (!destination) {
+      await getOwnedDestination(input.userId, input.destinationId);
+      throw new UserFacingError('Wait a few seconds before sending another test');
+    }
+  } catch (error) {
+    rateLimiter.release(input.userId, token);
+    throw error;
   }
 
   let recipientEmail: string | null = null;
@@ -519,7 +615,7 @@ export async function setMySubscriptionsInclusion(input: {
   });
 }
 
-export async function getMyCollectionNotifications(userId: string, collectionId: string) {
+export async function getMyCollectionNotifications(userId: string, collectionId: string, plan?: PlanTier) {
   const [collection] = await db
     .select({ id: collectionTable.id, name: collectionTable.name })
     .from(collectionTable)
@@ -530,7 +626,8 @@ export async function getMyCollectionNotifications(userId: string, collectionId:
     throw new Error('Collection not found');
   }
 
-  const [schedule, destinations, subscriptions] = await Promise.all([
+  const [resolvedPlan, schedule, destinations, subscriptions] = await Promise.all([
+    plan ? Promise.resolve(plan) : getUserPlan(userId),
     getSchedule(userId),
     listMyDestinations(userId),
     db
@@ -549,8 +646,11 @@ export async function getMyCollectionNotifications(userId: string, collectionId:
   ]);
 
   const email = destinations.some((destination) => destination.type === 'email') ? await getEmailAvailability() : null;
+  const limits = getPlanLimits(resolvedPlan);
 
   return {
+    plan: resolvedPlan,
+    notificationsEnabled: limits.notificationsEnabled,
     collection,
     schedule,
     emailAvailable: email?.available ?? false,
@@ -576,6 +676,7 @@ export async function setMyRoute(input: {
   kind: NotificationKind;
   enabled: boolean;
   reviewedInclusion?: { subscriptionId: string; included: boolean }[];
+  plan?: PlanTier;
 }) {
   if (!input.enabled) {
     await db
@@ -591,6 +692,9 @@ export async function setMyRoute(input: {
 
     return;
   }
+
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  assertNotificationsEnabled(plan);
 
   const schedule = await getSchedule(input.userId);
 

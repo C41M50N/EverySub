@@ -1,7 +1,14 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 
 import { STARTER_CATEGORY_NAMES } from '@/features/categories/names';
 import { LAST_COLLECTION_DELETE_MESSAGE } from '@/features/collections/schema';
+import {
+  getAccountSubscriptionLimitMessage,
+  getCollectionLimitMessage,
+  getPlanLimits,
+  type PlanTier,
+} from '@/features/plans/config';
+import { getUserPlan } from '@/features/plans/server';
 import { db, type DbTransaction } from '@/lib/db';
 import { categoryTable } from '@/lib/db/category-schema';
 import { COLLECTION_NAME_UNIQUE_CONSTRAINT, collectionTable } from '@/lib/db/collection-schema';
@@ -67,9 +74,25 @@ export async function insertCollection(tx: DbTransaction, input: { userId: strin
   return collection;
 }
 
-export async function createMyCollection(input: { userId: string; name: string }) {
+export async function createMyCollection(input: { userId: string; name: string; plan?: PlanTier }) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  const { maxCollections } = getPlanLimits(plan);
+
   try {
-    return await db.transaction((tx) => insertCollection(tx, input));
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`collections:${input.userId}`}))`);
+
+      const [{ existingCount }] = await tx
+        .select({ existingCount: count() })
+        .from(collectionTable)
+        .where(eq(collectionTable.userId, input.userId));
+
+      if (existingCount >= maxCollections) {
+        throw new UserFacingError(getCollectionLimitMessage(plan));
+      }
+
+      return insertCollection(tx, { userId: input.userId, name: input.name });
+    });
   } catch (error) {
     if (isUniqueViolation(error, COLLECTION_NAME_UNIQUE_CONSTRAINT)) {
       throw new UserFacingError(DUPLICATE_COLLECTION_NAME_MESSAGE);
@@ -105,8 +128,14 @@ export async function renameMyCollection(input: { userId: string; collectionId: 
   return collection;
 }
 
-export async function duplicateMyCollection(input: { userId: string; collectionId: string }) {
+export async function duplicateMyCollection(input: { userId: string; collectionId: string; plan?: PlanTier }) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  const limits = getPlanLimits(plan);
+
   return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`collections:${input.userId}`}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`subscriptions:${input.userId}`}))`);
+
     const [original] = await tx
       .select()
       .from(collectionTable)
@@ -117,14 +146,32 @@ export async function duplicateMyCollection(input: { userId: string; collectionI
       throw new Error('Collection not found');
     }
 
-    const existingNames = new Set(
-      (
-        await tx
-          .select({ name: collectionTable.name })
-          .from(collectionTable)
-          .where(eq(collectionTable.userId, input.userId))
-      ).map((row) => row.name),
-    );
+    const existingCollections = await tx
+      .select({ name: collectionTable.name })
+      .from(collectionTable)
+      .where(eq(collectionTable.userId, input.userId));
+
+    if (existingCollections.length >= limits.maxCollections) {
+      throw new UserFacingError(getCollectionLimitMessage(plan));
+    }
+
+    const subscriptions = await tx
+      .select()
+      .from(subscriptionTable)
+      .where(and(eq(subscriptionTable.userId, input.userId), eq(subscriptionTable.collectionId, input.collectionId)));
+
+    if (subscriptions.length > 0) {
+      const [{ accountSubscriptions }] = await tx
+        .select({ accountSubscriptions: count() })
+        .from(subscriptionTable)
+        .where(eq(subscriptionTable.userId, input.userId));
+
+      if (accountSubscriptions + subscriptions.length > limits.maxSubscriptions) {
+        throw new UserFacingError(getAccountSubscriptionLimitMessage(limits.maxSubscriptions));
+      }
+    }
+
+    const existingNames = new Set(existingCollections.map((row) => row.name));
 
     const [collection] = await tx
       .insert(collectionTable)
@@ -163,11 +210,6 @@ export async function duplicateMyCollection(input: { userId: string; collectionI
         }
       }
     }
-
-    const subscriptions = await tx
-      .select()
-      .from(subscriptionTable)
-      .where(and(eq(subscriptionTable.userId, input.userId), eq(subscriptionTable.collectionId, input.collectionId)));
 
     if (subscriptions.length > 0) {
       await tx.insert(subscriptionTable).values(

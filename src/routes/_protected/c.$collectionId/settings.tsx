@@ -12,6 +12,7 @@ import {
 } from '@/features/notifications/reminder-setup';
 import { ReminderSetupGuide } from '@/features/onboarding/components/reminder-setup-guide';
 import { validateCollectionSettingsSearch } from '@/features/onboarding/search';
+import { DevPlanCard } from '@/features/plans/components/dev-plan-card';
 import { SeedDataCard } from '@/features/subscriptions/components/seed-data-card';
 
 export const Route = createFileRoute('/_protected/c/$collectionId/settings')({
@@ -48,6 +49,7 @@ function RouteComponent() {
         {import.meta.env.DEV ? (
           <section className="flex flex-col gap-3">
             <h2 className="font-heading text-lg font-semibold">Developer</h2>
+            <DevPlanCard />
             <SeedDataCard collectionId={collectionId} />
           </section>
         ) : null}
@@ -60,6 +62,10 @@ function CollectionReminderSetup({ collectionId }: { collectionId: string }) {
   const { data } = useSuspenseQuery(
     collectionNotificationsQueryOptions(collectionId),
   );
+
+  if (!data.notificationsEnabled) {
+    return null;
+  }
 
   return (
     <ReminderSetupGuide

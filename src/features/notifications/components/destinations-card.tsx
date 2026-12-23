@@ -83,6 +83,11 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
   const hasEmail = data.destinations.some(
     (destination) => destination.type === 'email',
   );
+  const webhookCount = data.destinations.filter(
+    (destination) => destination.type !== 'email',
+  ).length;
+  const atWebhookLimit = webhookCount >= data.maxWebhookDestinations;
+  const notificationsEnabled = data.notificationsEnabled;
 
   function openAdd(type: WebhookType) {
     setAddType(type);
@@ -113,7 +118,9 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
         </CardDescription>
         <CardAction>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size="sm" />}>
+            <DropdownMenuTrigger
+              render={<Button size="sm" disabled={!notificationsEnabled} />}
+            >
               <PlusIcon data-icon="inline-start" />
               Add destination
             </DropdownMenuTrigger>
@@ -121,18 +128,26 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Add a destination</DropdownMenuLabel>
                 <DropdownMenuItem
-                  disabled={hasEmail || !data.email.available}
+                  disabled={
+                    !notificationsEnabled || hasEmail || !data.email.available
+                  }
                   onClick={() => setEmailOpen(true)}
                 >
                   <MenuActionItem icon={MailIcon} label="Email" />
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => openAdd('discord')}>
+                <DropdownMenuItem
+                  disabled={!notificationsEnabled || atWebhookLimit}
+                  onClick={() => openAdd('discord')}
+                >
                   <MenuActionItem
                     icon={MessageCircleIcon}
                     label="Discord webhook"
                   />
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => openAdd('webhook')}>
+                <DropdownMenuItem
+                  disabled={!notificationsEnabled || atWebhookLimit}
+                  onClick={() => openAdd('webhook')}
+                >
                   <MenuActionItem icon={WebhookIcon} label="Webhook" />
                 </DropdownMenuItem>
               </DropdownMenuGroup>
@@ -141,7 +156,13 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
         </CardAction>
       </CardHeader>
       <CardContent className="p-0">
-        {!data.email.available ? (
+        {notificationsEnabled && atWebhookLimit ? (
+          <p className="border-b bg-muted/40 px-(--card-spacing) py-3 text-sm text-muted-foreground">
+            You’ve reached the limit of {data.maxWebhookDestinations} webhook
+            and Discord destinations. Remove one to add another.
+          </p>
+        ) : null}
+        {!notificationsEnabled ? null : !data.email.available ? (
           <p className="border-b bg-muted/40 px-(--card-spacing) py-3 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">
               Email is unavailable.
@@ -174,6 +195,7 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
               <DestinationRow
                 key={destination.id}
                 destination={destination}
+                notificationsEnabled={notificationsEnabled}
                 onEdit={() => setEditTarget(destination)}
                 onDelete={() => setDeleteTarget(destination)}
                 onRotate={() => handleRotate(destination)}
@@ -250,6 +272,7 @@ function describeRoutes(destination: DestinationRecord): string | null {
 
 type DestinationRowProps = {
   destination: DestinationRecord;
+  notificationsEnabled: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onRotate: () => void;
@@ -257,6 +280,7 @@ type DestinationRowProps = {
 
 function DestinationRow({
   destination,
+  notificationsEnabled,
   onEdit,
   onDelete,
   onRotate,
@@ -365,7 +389,7 @@ function DestinationRow({
             size="sm"
             variant="outline"
             onClick={() => handlePausedChange(false)}
-            disabled={setPaused.isPending}
+            disabled={setPaused.isPending || !notificationsEnabled}
           >
             <PlayIcon data-icon="inline-start" />
             Resume
@@ -377,7 +401,7 @@ function DestinationRow({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={sendTest.isPending}
+                disabled={sendTest.isPending || !notificationsEnabled}
               />
             }
           >
@@ -410,14 +434,20 @@ function DestinationRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={onEdit}>
+              <DropdownMenuItem
+                disabled={!notificationsEnabled}
+                onClick={onEdit}
+              >
                 <MenuActionItem
                   icon={PencilIcon}
                   label={destination.type === 'email' ? 'Rename' : 'Edit'}
                 />
               </DropdownMenuItem>
               {destination.type === 'webhook' ? (
-                <DropdownMenuItem onClick={onRotate}>
+                <DropdownMenuItem
+                  disabled={!notificationsEnabled}
+                  onClick={onRotate}
+                >
                   <MenuActionItem
                     icon={KeyRoundIcon}
                     label="Rotate signing secret"

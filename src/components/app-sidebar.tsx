@@ -6,14 +6,17 @@ import {
   LayoutDashboardIcon,
   LogOutIcon,
   SettingsIcon,
+  SparklesIcon,
   WalletIcon,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { CollectionSwitcher } from '@/components/collection-switcher';
 import { DevEnvironmentBadge } from '@/components/dev-environment-badge';
 import { MenuActionItem } from '@/components/menu-action-item';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -21,6 +24,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -34,6 +38,8 @@ import {
 } from '@/components/ui/sidebar';
 import { signOut } from '@/features/auth/sign-out';
 import { notificationDestinationsQueryOptions } from '@/features/notifications/queries';
+import { useSetDevPlan } from '@/features/plans/mutations';
+import { planQueryOptions } from '@/features/plans/queries';
 import { subscriptionsQueryOptions } from '@/features/subscriptions/queries';
 
 export function AppSidebar() {
@@ -44,14 +50,19 @@ export function AppSidebar() {
     subscriptionsQueryOptions({ collectionId, status: 'active' }),
   );
   const subscriptionCount = subscriptions?.length ?? 0;
+  const { data: plan } = useQuery(planQueryOptions());
+  const setDevPlan = useSetDevPlan();
+  const notificationsEnabled = plan?.limits.notificationsEnabled ?? true;
   const { data: destinations } = useQuery(
     notificationDestinationsQueryOptions(),
   );
-  const needsAttention = (destinations ?? []).some(
-    (destination) =>
-      destination.health === 'needs_attention' ||
-      destination.health === 'failing',
-  );
+  const needsAttention =
+    notificationsEnabled &&
+    (destinations ?? []).some(
+      (destination) =>
+        destination.health === 'needs_attention' ||
+        destination.health === 'failing',
+    );
 
   const userName = user.name;
   const userAvatarUrl =
@@ -60,6 +71,17 @@ export function AppSidebar() {
 
   const handleSignOut = () => {
     void signOut();
+  };
+
+  const handleToggleDevPlan = () => {
+    const nextTier = plan?.tier === 'free' ? 'pro' : 'free';
+    setDevPlan.mutate(nextTier, {
+      onSuccess: () =>
+        toast.success(
+          `Switched to ${nextTier === 'pro' ? 'Pro' : 'Free'} plan`,
+        ),
+      onError: () => toast.error('Failed to switch plan'),
+    });
   };
 
   return (
@@ -98,6 +120,20 @@ export function AppSidebar() {
                 <DropdownMenuLabel className="truncate">
                   {user.email}
                 </DropdownMenuLabel>
+                {import.meta.env.DEV && plan ? (
+                  <>
+                    <DropdownMenuItem
+                      disabled={setDevPlan.isPending}
+                      onClick={handleToggleDevPlan}
+                    >
+                      <MenuActionItem
+                        icon={SparklesIcon}
+                        label={`Switch to ${plan.tier === 'free' ? 'Pro' : 'Free'} (dev)`}
+                      />
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                ) : null}
                 <DropdownMenuItem onClick={handleSignOut}>
                   <MenuActionItem icon={LogOutIcon} label="Log out" />
                 </DropdownMenuItem>
@@ -198,6 +234,13 @@ export function AppSidebar() {
                       Attention
                       <span className="sr-only"> needed</span>
                     </span>
+                  ) : !notificationsEnabled ? (
+                    <Badge
+                      variant="secondary"
+                      className="h-5 px-1.5 text-[11px]"
+                    >
+                      Pro
+                    </Badge>
                   ) : null}
                 </div>
               </SidebarMenuButton>

@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 
 import { toCategoryNameKey } from '@/features/categories/names';
 import { assertCategoryInCollection, findOrCreateCategoriesByName } from '@/features/categories/server';
@@ -6,11 +6,19 @@ import { getCollectionFilter, getMyCollection } from '@/features/collections/ser
 import { applyInclusion } from '@/features/notifications/inclusion';
 import { getUserLocalDate } from '@/features/notifications/user-time-zone';
 import { recordSubscriptionSave } from '@/features/onboarding/server';
+import {
+  getAccountSubscriptionLimitMessage,
+  getCollectionSubscriptionLimitMessage,
+  getPlanLimits,
+  type PlanLimits,
+  type PlanTier,
+} from '@/features/plans/config';
+import { getUserPlan } from '@/features/plans/server';
 import { getImportedDeactivatedAt } from '@/features/subscriptions/import';
 import type { ImportSubscriptionItem } from '@/features/subscriptions/schema';
 import { buildSeedSubscriptions } from '@/features/subscriptions/seed-data';
 import { getNextInvoiceDateOnOrAfter } from '@/jobs/invoice-schedule';
-import { db } from '@/lib/db';
+import { db, type DbTransaction } from '@/lib/db';
 import { categoryTable } from '@/lib/db/category-schema';
 import { collectionTable } from '@/lib/db/collection-schema';
 import { subscriptionTable } from '@/lib/db/subscription-schema';
@@ -71,6 +79,41 @@ export async function getMySubscription(userId: string, subscriptionId: string) 
   return subscription ?? null;
 }
 
+async function assertSubscriptionLimits(
+  tx: DbTransaction,
+  input: {
+    userId: string;
+    collectionId: string;
+    addingToAccount: number;
+    addingToCollection: number;
+    limits: PlanLimits;
+  },
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`subscriptions:${input.userId}`}))`);
+
+  if (input.addingToAccount > 0) {
+    const [{ accountCount }] = await tx
+      .select({ accountCount: count() })
+      .from(subscriptionTable)
+      .where(eq(subscriptionTable.userId, input.userId));
+
+    if (accountCount + input.addingToAccount > input.limits.maxSubscriptions) {
+      throw new UserFacingError(getAccountSubscriptionLimitMessage(input.limits.maxSubscriptions));
+    }
+  }
+
+  if (input.addingToCollection > 0) {
+    const [{ collectionCount }] = await tx
+      .select({ collectionCount: count() })
+      .from(subscriptionTable)
+      .where(and(eq(subscriptionTable.userId, input.userId), eq(subscriptionTable.collectionId, input.collectionId)));
+
+    if (collectionCount + input.addingToCollection > input.limits.maxSubscriptionsPerCollection) {
+      throw new UserFacingError(getCollectionSubscriptionLimitMessage(input.limits.maxSubscriptionsPerCollection));
+    }
+  }
+}
+
 export async function createMySubscription(input: {
   userId: string;
   name: string;
@@ -81,14 +124,34 @@ export async function createMySubscription(input: {
   costFrequency: SubscriptionCostFrequency;
   nextInvoiceDate: string;
   notificationsIncluded?: boolean;
+  plan?: PlanTier;
 }) {
-  await assertCollectionOwnership(input.userId, input.collectionId);
-
-  if (input.categoryId) {
-    await assertCategoryInCollection(input.userId, input.collectionId, input.categoryId);
-  }
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  const limits = getPlanLimits(plan);
 
   return db.transaction(async (tx) => {
+    const [collection] = await tx
+      .select({ id: collectionTable.id })
+      .from(collectionTable)
+      .where(getCollectionFilter(input.userId, input.collectionId))
+      .limit(1);
+
+    if (!collection) {
+      throw new Error('Collection not found');
+    }
+
+    if (input.categoryId) {
+      await assertCategoryInCollection(input.userId, input.collectionId, input.categoryId, tx);
+    }
+
+    await assertSubscriptionLimits(tx, {
+      userId: input.userId,
+      collectionId: input.collectionId,
+      addingToAccount: 1,
+      addingToCollection: 1,
+      limits,
+    });
+
     await recordSubscriptionSave(tx, { userId: input.userId, collectionId: input.collectionId });
 
     const [subscription] = await tx
@@ -179,7 +242,11 @@ export async function importMySubscriptions(input: {
   userId: string;
   collectionId: string;
   items: ImportSubscriptionItem[];
+  plan?: PlanTier;
 }) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  const limits = getPlanLimits(plan);
+
   return db.transaction(async (tx) => {
     const [collection] = await tx
       .select({ id: collectionTable.id })
@@ -191,11 +258,20 @@ export async function importMySubscriptions(input: {
       throw new Error('Collection not found');
     }
 
+    await assertSubscriptionLimits(tx, {
+      userId: input.userId,
+      collectionId: input.collectionId,
+      addingToAccount: input.items.length,
+      addingToCollection: input.items.length,
+      limits,
+    });
+
     const importedAt = new Date();
     const { categoryIdByKey, createdCount } = await findOrCreateCategoriesByName(tx, {
       userId: input.userId,
       collectionId: input.collectionId,
       names: input.items.flatMap((item) => item.category ?? []),
+      maxCategories: limits.maxCategoriesPerCollection,
     });
 
     const values = input.items.map((item) => {
@@ -504,7 +580,15 @@ function textBySubscriptionId(valueById: [id: string, value: string | null][]) {
   return sql<string>`case ${subscriptionTable.id} ${sql.join(cases, sql.raw(' '))} end`;
 }
 
-export async function moveMySubscriptions(input: { userId: string; subscriptionIds: string[]; collectionId: string }) {
+export async function moveMySubscriptions(input: {
+  userId: string;
+  subscriptionIds: string[];
+  collectionId: string;
+  plan?: PlanTier;
+}) {
+  const plan = input.plan ?? (await getUserPlan(input.userId));
+  const limits = getPlanLimits(plan);
+
   return db.transaction(async (tx) => {
     const [targetCollection] = await tx
       .select({ id: collectionTable.id })
@@ -515,6 +599,10 @@ export async function moveMySubscriptions(input: { userId: string; subscriptionI
     if (!targetCollection) {
       throw new Error('Collection not found');
     }
+
+    // Acquire the per-user advisory lock before any row locks on subscriptions
+    // to keep lock ordering consistent with create, import, and duplicate.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`subscriptions:${input.userId}`}))`);
 
     const subscriptionFilter = and(
       eq(subscriptionTable.userId, input.userId),
@@ -538,10 +626,19 @@ export async function moveMySubscriptions(input: { userId: string; subscriptionI
       throw new UserFacingError(SUBSCRIPTIONS_CHANGED_MESSAGE);
     }
 
+    await assertSubscriptionLimits(tx, {
+      userId: input.userId,
+      collectionId: input.collectionId,
+      addingToAccount: 0,
+      addingToCollection: subscriptions.length,
+      limits,
+    });
+
     const { categoryIdByKey } = await findOrCreateCategoriesByName(tx, {
       userId: input.userId,
       collectionId: input.collectionId,
       names: subscriptions.flatMap((subscription) => subscription.categoryName ?? []),
+      maxCategories: limits.maxCategoriesPerCollection,
     });
 
     const movedCategoryIds = subscriptions.map(({ id, categoryName }): [string, string | null] => {
