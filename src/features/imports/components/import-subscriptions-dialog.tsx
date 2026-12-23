@@ -544,7 +544,12 @@ function ImportDialog({
             }
             context={reviewContext}
             isImporting={importSubscriptions.isPending}
-            importFailed={importSubscriptions.isError}
+            importError={
+              importSubscriptions.isError
+                ? importSubscriptions.error.message ||
+                  'Failed to import. Try again.'
+                : null
+            }
             onCancel={requestClose}
             onImport={handleImport}
           />

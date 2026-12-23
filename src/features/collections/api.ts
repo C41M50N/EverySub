@@ -49,10 +49,12 @@ export const duplicateCollection = createServerFn({ method: 'POST' })
   .middleware([requireAuthMiddleware])
   .validator(duplicateCollectionInputSchema)
   .handler(async ({ context: { auth }, data }) => {
-    return duplicateMyCollection({
-      userId: auth.userId,
-      collectionId: data.collectionId,
-    });
+    return withUserFacingErrors('Failed to duplicate collection', () =>
+      duplicateMyCollection({
+        userId: auth.userId,
+        collectionId: data.collectionId,
+      }),
+    );
   });
 
 export const deleteCollection = createServerFn({ method: 'POST' })

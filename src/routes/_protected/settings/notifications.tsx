@@ -1,6 +1,8 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { SparklesIcon } from 'lucide-react';
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { collectionsQueryOptions } from '@/features/collections/queries';
 import { DestinationsCard } from '@/features/notifications/components/destinations-card';
 import { NotificationAttentionAlert } from '@/features/notifications/components/notification-attention-alert';
@@ -12,6 +14,7 @@ import {
 import { canDeliver } from '@/features/notifications/reminder-setup';
 import { ReminderSetupGuide } from '@/features/onboarding/components/reminder-setup-guide';
 import { validateNotificationSettingsSearch } from '@/features/onboarding/search';
+import { PLAN_PRICING } from '@/features/plans/config';
 import { formatDocumentTitle } from '@/lib/document-title';
 
 export const Route = createFileRoute('/_protected/settings/notifications')({
@@ -46,11 +49,26 @@ function NotificationSettingsPage() {
         </p>
       </header>
 
-      <NotificationAttentionAlert showSettingsLink={false} />
-      {remindersFor ? (
+      {data.notificationsEnabled ? (
+        <NotificationAttentionAlert showSettingsLink={false} />
+      ) : (
+        <Alert>
+          <SparklesIcon />
+          <AlertTitle>Notifications are included with Pro</AlertTitle>
+          <AlertDescription>
+            {data.destinations.length > 0
+              ? `Your saved destinations and collection routes are paused and kept intact. Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to resume renewal reminders and monthly overviews.`
+              : `Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to get renewal reminders and monthly overviews by email, Discord, or webhook.`}
+          </AlertDescription>
+        </Alert>
+      )}
+      {remindersFor && data.notificationsEnabled ? (
         <AccountReminderSetup collectionId={remindersFor} data={data} />
       ) : null}
-      <ScheduleCard schedule={data.schedule} />
+      <ScheduleCard
+        schedule={data.schedule}
+        notificationsEnabled={data.notificationsEnabled}
+      />
       <DestinationsCard data={data} />
 
       <section className="space-y-1 text-sm text-muted-foreground">

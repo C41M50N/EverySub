@@ -49,7 +49,13 @@ function formatLeadDays(days: number) {
 
 type Schedule = { timeZone: string; reminderLeadDays: number };
 
-export function ScheduleCard({ schedule }: { schedule: Schedule | null }) {
+export function ScheduleCard({
+  schedule,
+  notificationsEnabled = true,
+}: {
+  schedule: Schedule | null;
+  notificationsEnabled?: boolean;
+}) {
   const saveSchedule = useSaveNotificationSchedule();
   // Protected routes render client-only (ssr: 'data-only'), so getBrowserTimeZone() is safe on initial render.
   const [timeZone, setTimeZone] = useState(
@@ -99,9 +105,11 @@ export function ScheduleCard({ schedule }: { schedule: Schedule | null }) {
         <CardHeader>
           <CardTitle>{isSetUp ? 'Schedule' : 'Set up notifications'}</CardTitle>
           <CardDescription>
-            {isSetUp
-              ? 'Every notification sends at 9:00 AM in your time zone, which also sets the day each invoice is recorded.'
-              : 'Choose your time zone to start scheduling notifications. Every notification sends at 9:00 AM local time.'}
+            {notificationsEnabled
+              ? isSetUp
+                ? 'Every notification sends at 9:00 AM in your time zone, which also sets the day each invoice is recorded.'
+                : 'Choose your time zone to start scheduling notifications. Every notification sends at 9:00 AM local time.'
+              : 'Your time zone sets the day each invoice is recorded. Reminder scheduling activates when you upgrade to Pro.'}
           </CardDescription>
         </CardHeader>
         <CardContent>

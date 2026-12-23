@@ -19,6 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -39,6 +40,7 @@ import {
 import { collectionsQueryOptions } from '@/features/collections/queries';
 import { LAST_COLLECTION_DELETE_MESSAGE } from '@/features/collections/schema';
 import { ImportSubscriptionsDialog } from '@/features/imports/components/import-subscriptions-dialog';
+import { planQueryOptions } from '@/features/plans/queries';
 import type { SubscriptionTransferFormat } from '@/features/subscriptions/export';
 import { track } from '@/lib/analytics';
 
@@ -48,6 +50,9 @@ export function CollectionSwitcher() {
   const { collectionId } = useParams({ from: '/_protected/c/$collectionId' });
   const navigate = useNavigate();
   const { data: collections } = useSuspenseQuery(collectionsQueryOptions());
+  const { data: plan } = useSuspenseQuery(planQueryOptions());
+  const atCollectionLimit = collections.length >= plan.limits.maxCollections;
+  const showProCollectionBadge = plan.tier === 'free' && atCollectionLimit;
 
   const duplicateCollection = useDuplicateCollection();
   const deleteCollection = useDeleteCollection();
@@ -78,8 +83,8 @@ export function CollectionSwitcher() {
           params: { collectionId: created.id },
         });
       },
-      onError: () => {
-        toast.error('Failed to duplicate collection');
+      onError: (error) => {
+        toast.error(error.message || 'Failed to duplicate collection');
       },
     });
   }
@@ -180,6 +185,7 @@ export function CollectionSwitcher() {
                     {collection.name}
                   </span>
                   <CollectionOptionsMenu
+                    duplicateBadge={showProCollectionBadge ? 'Pro' : undefined}
                     onRename={() =>
                       setRenameTarget({
                         id: collection.id,
@@ -202,7 +208,14 @@ export function CollectionSwitcher() {
             ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setIsNewCollectionOpen(true)}>
-              <MenuActionItem icon={PlusIcon} label="New Collection" />
+              <div className="flex w-full items-center justify-between gap-2">
+                <MenuActionItem icon={PlusIcon} label="New Collection" />
+                {showProCollectionBadge ? (
+                  <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
+                    Pro
+                  </Badge>
+                ) : null}
+              </div>
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -211,6 +224,7 @@ export function CollectionSwitcher() {
       <NewCollectionDialog
         open={isNewCollectionOpen}
         onOpenChange={setIsNewCollectionOpen}
+        collectionCount={collections.length}
       />
 
       <RenameCollectionDialog

@@ -6,6 +6,7 @@ import {
   landingButtonVariants,
   sectionHeading,
 } from '@/features/landing/styles';
+import { PLAN_LIMITS, PLAN_PRICING } from '@/features/plans/config';
 import { track } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
 
@@ -21,11 +22,14 @@ type Plan = {
   features: { label: string; comingSoon?: boolean }[];
 };
 
+const FREE_STARTER_IMPORTS = PLAN_LIMITS.free.smartImport.lifetimeSuccesses;
+const PRO_MONTHLY_IMPORTS = PLAN_LIMITS.pro.smartImport.monthlySuccesses;
+
 const PLANS: Plan[] = [
   {
     name: 'Free',
     description: 'For getting the full picture.',
-    price: '$0',
+    price: `$${PLAN_PRICING.free.monthlyPriceUsd}`,
     period: 'forever',
     cta: 'Start free',
     features: [
@@ -33,12 +37,15 @@ const PLANS: Plan[] = [
       { label: 'Dashboard, totals, and category breakdown' },
       { label: 'Upcoming calendar and invoice history' },
       { label: 'JSON and CSV import and export' },
+      {
+        label: `${FREE_STARTER_IMPORTS} starter smart imports from statements and receipts`,
+      },
     ],
   },
   {
     name: 'Pro',
     description: 'For staying ahead of every renewal.',
-    price: '$5',
+    price: `$${PLAN_PRICING.pro.monthlyPriceUsd}`,
     period: 'per month',
     badge: { label: 'Recommended', className: 'bg-brand-wash text-brand' },
     cta: 'Start with Pro',
@@ -48,20 +55,23 @@ const PLANS: Plan[] = [
       { label: 'Unlimited collections' },
       { label: 'Renewal reminders and monthly overviews' },
       { label: 'Email, Discord, and webhook delivery' },
-      { label: 'Smart import from statements and receipts' },
+      { label: `Up to ${PRO_MONTHLY_IMPORTS} smart imports a month` },
       { label: 'MCP server access', comingSoon: true },
     ],
   },
   {
     name: 'Pro Annual',
     description: 'Pro, billed once a year.',
-    price: '$49',
+    price: `$${PLAN_PRICING.pro.annualPriceUsd}`,
     period: 'per year',
-    badge: { label: 'Save $11', className: 'bg-surface text-ink-soft' },
+    badge: {
+      label: `Save ${PLAN_PRICING.pro.annualDiscountPercent}%`,
+      className: 'bg-surface text-ink-soft',
+    },
     cta: 'Go annual',
     features: [
       { label: 'Everything in Pro' },
-      { label: 'About two months free compared to monthly' },
+      { label: 'Three months free compared to monthly' },
       { label: 'One charge a year, and we’ll remind you before it renews' },
     ],
   },

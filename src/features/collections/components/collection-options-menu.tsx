@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 
 import { MenuActionItem } from '@/components/menu-action-item';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,6 +23,7 @@ import {
 import type { SubscriptionTransferFormat } from '@/features/subscriptions/export';
 
 interface CollectionOptionsMenuProps {
+  duplicateBadge?: string;
   onRename: () => void;
   onDuplicate: () => void;
   onImport: () => void;
@@ -30,6 +32,7 @@ interface CollectionOptionsMenuProps {
 }
 
 export function CollectionOptionsMenu({
+  duplicateBadge,
   onRename,
   onDuplicate,
   onImport,
@@ -57,7 +60,14 @@ export function CollectionOptionsMenu({
             <MenuActionItem icon={TextCursorIcon} label="Rename" />
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onDuplicate}>
-            <MenuActionItem icon={CopyIcon} label="Duplicate" />
+            <div className="flex w-full items-center justify-between gap-2">
+              <MenuActionItem icon={CopyIcon} label="Duplicate" />
+              {duplicateBadge ? (
+                <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">
+                  {duplicateBadge}
+                </Badge>
+              ) : null}
+            </div>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onImport}>
             <MenuActionItem icon={UploadIcon} label="Import subscriptions" />

@@ -5,6 +5,8 @@ import { getMyCollection, insertCollection } from '@/features/collections/server
 import { getReminderDestinations } from '@/features/notifications/reminder-setup';
 import { getMyCollectionNotifications } from '@/features/notifications/server';
 import { saveInitialTimeZone } from '@/features/notifications/user-time-zone';
+import { getPlanLimits, type PlanTier } from '@/features/plans/config';
+import { getUserPlan } from '@/features/plans/server';
 import { db, type DbExecutor, type DbTransaction } from '@/lib/db';
 import { collectionTable } from '@/lib/db/collection-schema';
 import { onboardingTable } from '@/lib/db/onboarding-schema';
@@ -80,17 +82,23 @@ export async function setUpMyAccount(input: { userId: string; timeZone?: string 
   });
 }
 
-export async function getMyOnboarding(userId: string): Promise<OnboardingStatus> {
-  const onboarding = await getOrCreateOnboarding(db, userId);
+export async function getMyOnboarding(userId: string, plan?: PlanTier): Promise<OnboardingStatus> {
+  const [onboarding, resolvedPlan] = await Promise.all([
+    getOrCreateOnboarding(db, userId),
+    plan ? Promise.resolve(plan) : getUserPlan(userId),
+  ]);
   const completed = onboarding.firstSubscriptionSavedAt !== null;
 
-  if (onboarding.reminderInvitation !== 'pending') {
+  if (onboarding.reminderInvitation !== 'pending' || !getPlanLimits(resolvedPlan).notificationsEnabled) {
     return { completed, reminderInvitation: null };
   }
 
   const collection = onboarding.collectionId ? await getMyCollection(userId, onboarding.collectionId) : null;
 
-  if (collection && getReminderDestinations(await getMyCollectionNotifications(userId, collection.id)).length > 0) {
+  if (
+    collection &&
+    getReminderDestinations(await getMyCollectionNotifications(userId, collection.id, resolvedPlan)).length > 0
+  ) {
     await db
       .update(onboardingTable)
       .set({ reminderInvitation: 'suppressed' })

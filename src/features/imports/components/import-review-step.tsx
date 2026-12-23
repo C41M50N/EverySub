@@ -79,7 +79,7 @@ type ImportReviewStepProps = {
   onReviewChange: (update: (state: ReviewState) => ReviewState) => void;
   context: ReviewContext;
   isImporting: boolean;
-  importFailed: boolean;
+  importError: string | null;
   onCancel: () => void;
   onImport: (items: ImportSubscriptionItem[]) => void;
 };
@@ -90,7 +90,7 @@ export function ImportReviewStep({
   onReviewChange,
   context,
   isImporting,
-  importFailed,
+  importError,
   onCancel,
   onImport,
 }: ImportReviewStepProps) {
@@ -289,9 +289,9 @@ export function ImportReviewStep({
             <p className="text-destructive">
               Import up to {MAX_IMPORT_ITEMS} subscriptions at a time.
             </p>
-          ) : importFailed ? (
+          ) : importError ? (
             <p role="alert" className="text-destructive">
-              Failed to import. Try again.
+              {importError}
             </p>
           ) : null}
         </div>

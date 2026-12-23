@@ -40,17 +40,19 @@ export const createSubscription = createServerFn({ method: 'POST' })
   .middleware([requireAuthMiddleware])
   .validator(createSubscriptionInputSchema)
   .handler(async ({ context: { auth }, data }) => {
-    return createMySubscription({
-      userId: auth.userId,
-      name: data.name,
-      collectionId: data.collectionId,
-      iconRef: data.iconRef,
-      categoryId: data.categoryId,
-      costAmount: data.costAmount,
-      costFrequency: data.costFrequency,
-      nextInvoiceDate: data.nextInvoiceDate,
-      notificationsIncluded: data.notificationsIncluded,
-    });
+    return withUserFacingErrors('Failed to add subscription', () =>
+      createMySubscription({
+        userId: auth.userId,
+        name: data.name,
+        collectionId: data.collectionId,
+        iconRef: data.iconRef,
+        categoryId: data.categoryId,
+        costAmount: data.costAmount,
+        costFrequency: data.costFrequency,
+        nextInvoiceDate: data.nextInvoiceDate,
+        notificationsIncluded: data.notificationsIncluded,
+      }),
+    );
   });
 
 export const updateSubscription = createServerFn({ method: 'POST' })

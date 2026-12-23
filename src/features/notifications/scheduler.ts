@@ -2,6 +2,8 @@ import { eq, isNull, min } from 'drizzle-orm';
 
 import { getEmailAvailability } from '@/features/notifications/resend';
 import { getDueOverviewPeriod, getDueReminderSlot } from '@/features/notifications/time';
+import { getPlanLimits, type PlanTier } from '@/features/plans/config';
+import { getUserPlans } from '@/features/plans/server';
 import { db } from '@/lib/db';
 import { user } from '@/lib/db/auth-schema';
 import {
@@ -24,8 +26,11 @@ function getDuePeriod(kind: NotificationKind, now: Date, timeZone: string) {
   return period ? { periodKey: period.month, scheduledFor: period.scheduledFor } : null;
 }
 
-export async function scheduleDueNotifications(options: { now?: Date } = {}): Promise<{ created: number }> {
+export async function scheduleDueNotifications(
+  options: { now?: Date; getPlans?: (userIds: readonly string[]) => Promise<Map<string, PlanTier>> } = {},
+): Promise<{ created: number }> {
   const now = options.now ?? new Date();
+  const resolvePlans = options.getPlans ?? getUserPlans;
 
   const routed = await db
     .select({
@@ -46,10 +51,18 @@ export async function scheduleDueNotifications(options: { now?: Date } = {}): Pr
     .groupBy(notificationDestinationTable.id, notificationRouteTable.kind, notificationSettingsTable.userId, user.id);
 
   const emailAvailable = routed.some((row) => row.type === 'email') ? (await getEmailAvailability()).available : false;
+  const userIds = [...new Set(routed.map((row) => row.userId))];
+  const plansByUser = userIds.length > 0 ? await resolvePlans(userIds) : new Map<string, PlanTier>();
 
   const events: (typeof notificationEventTable.$inferInsert)[] = [];
 
   for (const row of routed) {
+    const plan = plansByUser.get(row.userId) ?? 'free';
+
+    if (!getPlanLimits(plan).notificationsEnabled) {
+      continue;
+    }
+
     if (row.type === 'email' && (!emailAvailable || !row.emailVerified)) {
       continue;
     }

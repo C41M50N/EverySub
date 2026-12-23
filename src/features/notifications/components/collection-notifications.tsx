@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowRightIcon, BellIcon } from 'lucide-react';
+import { ArrowRightIcon, BellIcon, SparklesIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -53,6 +53,7 @@ import {
 } from '@/features/notifications/queries';
 import { getTimeZoneAbbreviation } from '@/features/notifications/time';
 import type { NotificationSettingsSearch } from '@/features/onboarding/search';
+import { PLAN_PRICING } from '@/features/plans/config';
 import {
   notificationKindEnum,
   type NotificationKind,
@@ -92,7 +93,17 @@ export function CollectionNotifications({
         </p>
       </div>
 
-      {data.schedule ? null : (
+      {!data.notificationsEnabled ? (
+        <Alert>
+          <SparklesIcon />
+          <AlertTitle>Notifications are included with Pro</AlertTitle>
+          <AlertDescription>
+            {data.destinations.length > 0
+              ? `Your saved routes for ${data.collection.name} are paused and kept intact. Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to resume delivery.`
+              : `Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to send renewal reminders and monthly overviews from ${data.collection.name}.`}
+          </AlertDescription>
+        </Alert>
+      ) : data.schedule ? null : (
         <Alert>
           <BellIcon />
           <AlertTitle>Choose your time zone first</AlertTitle>
@@ -261,6 +272,7 @@ function RoutesCard({
                       destination.type === 'email' &&
                       !data.emailAvailable &&
                       !checked;
+                    const planBlocked = !data.notificationsEnabled && !checked;
 
                     return (
                       <TableCell key={kind} className="text-center">
@@ -273,7 +285,8 @@ function RoutesCard({
                             disabled={
                               setRoute.isPending ||
                               (!checked && !schedule) ||
-                              emailBlocked
+                              emailBlocked ||
+                              planBlocked
                             }
                             aria-label={`Send ${NOTIFICATION_KIND_LABELS[kind].toLowerCase()} for ${data.collection.name} to ${destination.name}`}
                           />
@@ -281,7 +294,9 @@ function RoutesCard({
                             {emailBlocked
                               ? 'Unavailable'
                               : checked
-                                ? 'On'
+                                ? data.notificationsEnabled
+                                  ? 'On'
+                                  : 'Paused'
                                 : 'Off'}
                           </span>
                         </div>

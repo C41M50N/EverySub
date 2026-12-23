@@ -4,12 +4,14 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { collectionsQueryOptions } from '@/features/collections/queries';
 import { NotificationAttentionAlert } from '@/features/notifications/components/notification-attention-alert';
+import { planQueryOptions } from '@/features/plans/queries';
 
 export const Route = createFileRoute('/_protected/c/$collectionId')({
   loader: async ({ context, params }) => {
-    const collections = await context.queryClient.ensureQueryData(
-      collectionsQueryOptions(),
-    );
+    const [collections] = await Promise.all([
+      context.queryClient.ensureQueryData(collectionsQueryOptions()),
+      context.queryClient.ensureQueryData(planQueryOptions()),
+    ]);
 
     const collection = collections.find(
       (candidate) => candidate.id === params.collectionId,
