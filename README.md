@@ -45,6 +45,11 @@ LOGO_DEV_PUBLISHABLE_KEY=
 RESEND_API_KEY=
 RESEND_FROM_ADDRESS="EverySub <notifications@mail.example.com>"
 RESEND_WEBHOOK_SECRET=
+
+# Optional: enables Polar billing (sandbox by default)
+POLAR_ACCESS_TOKEN=
+POLAR_WEBHOOK_SECRET=
+POLAR_ENVIRONMENT=sandbox
 ```
 
 Set the Google OAuth callback URL to `https://dev.everysub.com/api/auth/callback/google`. Apply the existing Drizzle migrations to your local database with `bun run db:migrate`.
@@ -97,6 +102,25 @@ Email needs a [Resend](https://resend.com) account:
 3. Add a Resend webhook pointing to `https://<your-host>/api/webhooks/resend` with the `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, and `email.suppressed` events. Put its signing secret in `RESEND_WEBHOOK_SECRET`. Email stays unavailable without it, because bounces and complaints couldn't pause sending.
 
 Until all three are set, email is shown as unavailable and Discord and webhook destinations keep working. The generic webhook contract and signature verification are documented in [`docs/notifications/webhooks.md`](docs/notifications/webhooks.md). `bun run email:dev` previews the email templates against fictional fixtures, with mobile and desktop widths and the plain-text version.
+
+## Billing
+
+EverySub defines its Polar catalog as code in [`polar.config.ts`](polar.config.ts) (`pro` feature flag, `pro_monthly` at $4/month, and `pro_annual` at $36/year). Use the [Polar CLI](https://polar.sh/docs/integrate/cli/introduction) to validate and publish catalog changes:
+
+```bash
+polar auth login --sandbox
+polar config validate
+polar config draft
+polar config publish
+```
+
+To enable live checkout, customer portal, and plan syncing in an environment:
+
+1. Create a Polar organization access token with `checkouts:write`, `customer_sessions:write`, and `customers:read` scopes, and set `POLAR_ACCESS_TOKEN`.
+2. Add a Polar webhook pointing to `https://<your-host>/api/webhooks/polar` subscribed to `customer.state_changed`, and put its signing secret in `POLAR_WEBHOOK_SECRET`.
+3. Set `POLAR_ENVIRONMENT` to `sandbox` (default) or `production`.
+
+When Polar is unconfigured, checkout and portal actions are unavailable and plans fall back to `DEFAULT_PLAN` (default `pro`) or the local dev plan switcher.
 
 ## Tests
 

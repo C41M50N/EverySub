@@ -138,6 +138,11 @@ export function Pricing() {
             </p>
             <Link
               to="/login"
+              search={
+                plan.name === 'Free'
+                  ? undefined
+                  : { redirect: '/settings/billing' }
+              }
               onClick={() =>
                 track('cta_clicked', {
                   location: 'pricing',

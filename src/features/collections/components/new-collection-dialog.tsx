@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { InfoIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -125,7 +125,21 @@ export function NewCollectionDialog({
             >
               {atLimit ? 'Close' : 'Cancel'}
             </DialogClose>
-            {atLimit ? null : (
+            {atLimit ? (
+              plan.tier === 'free' ? (
+                <Button
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to="/settings/billing"
+                      onClick={() => handleOpenChange(false)}
+                    />
+                  }
+                >
+                  View Pro plans
+                </Button>
+              ) : null
+            ) : (
               <Button type="submit" disabled={createCollection.isPending}>
                 {createCollection.isPending ? 'Creating…' : 'Create collection'}
               </Button>

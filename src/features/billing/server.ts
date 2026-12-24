@@ -1,0 +1,283 @@
+import { PolarClientError } from '@polar-sh/sdk';
+import type { models, webhooks } from '@polar-sh/sdk/2027-01';
+import { eq, sql } from 'drizzle-orm';
+
+import {
+  getBillingSettingsUrl,
+  getPolarAvailability,
+  getPolarClient,
+  type PolarProductKey,
+} from '@/features/billing/polar';
+import { deriveBillingSnapshot } from '@/features/billing/state';
+import { getPlanLimits, type PlanLimits, type PlanTier } from '@/features/plans/config';
+import { getUserPlan } from '@/features/plans/server';
+import { db, type DbExecutor } from '@/lib/db';
+import { user } from '@/lib/db/auth-schema';
+import { billingAccountTable, polarWebhookEventTable, type BillingInterval } from '@/lib/db/billing-schema';
+import { UserFacingError } from '@/lib/errors';
+
+export type BillingSubscriptionSummary = {
+  status: string | null;
+  interval: BillingInterval | null;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+};
+
+export type BillingSummary = {
+  plan: PlanTier;
+  limits: PlanLimits;
+  polarConfigured: boolean;
+  polarEnvironment: 'sandbox' | 'production' | null;
+  unavailableReason: string | null;
+  subscription: BillingSubscriptionSummary | null;
+  hasPortal: boolean;
+};
+
+export type PolarWebhookOutcome = 'processed' | 'duplicate' | 'ignored';
+
+async function resolveUserIdForCustomerState(
+  state: models.CustomerState,
+  executor: DbExecutor,
+): Promise<string | null> {
+  if (state.external_id) {
+    const [existingUser] = await executor
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.id, state.external_id))
+      .limit(1);
+
+    if (existingUser) {
+      return existingUser.id;
+    }
+  }
+
+  const [existingAccount] = await executor
+    .select({ userId: billingAccountTable.userId })
+    .from(billingAccountTable)
+    .where(eq(billingAccountTable.polarCustomerId, state.id))
+    .limit(1);
+
+  return existingAccount?.userId ?? null;
+}
+
+export async function applyCustomerState(
+  input: { state: models.CustomerState; eventTimestamp: Date; now?: Date },
+  executor: DbExecutor = db,
+): Promise<{ applied: boolean; userId: string | null }> {
+  const userId = await resolveUserIdForCustomerState(input.state, executor);
+
+  if (!userId) {
+    return { applied: false, userId: null };
+  }
+
+  const snapshot = deriveBillingSnapshot(input.state);
+  const now = input.now ?? new Date();
+
+  const updated = await executor
+    .insert(billingAccountTable)
+    .values({
+      userId,
+      polarCustomerId: snapshot.polarCustomerId,
+      plan: snapshot.plan,
+      subscriptionId: snapshot.subscriptionId,
+      subscriptionStatus: snapshot.subscriptionStatus,
+      billingInterval: snapshot.billingInterval,
+      currentPeriodEnd: snapshot.currentPeriodEnd,
+      cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+      lastEventTimestamp: input.eventTimestamp,
+      syncedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: billingAccountTable.userId,
+      set: {
+        polarCustomerId: snapshot.polarCustomerId,
+        plan: snapshot.plan,
+        subscriptionId: snapshot.subscriptionId,
+        subscriptionStatus: snapshot.subscriptionStatus,
+        billingInterval: snapshot.billingInterval,
+        currentPeriodEnd: snapshot.currentPeriodEnd,
+        cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+        lastEventTimestamp: input.eventTimestamp,
+        syncedAt: now,
+      },
+      // Ignore delayed webhooks older than the last state already persisted.
+      setWhere: sql`${billingAccountTable.lastEventTimestamp} is null or ${billingAccountTable.lastEventTimestamp} <= ${input.eventTimestamp}`,
+    })
+    .returning({ userId: billingAccountTable.userId });
+
+  return { applied: updated.length > 0, userId };
+}
+
+export async function handlePolarWebhookEvent(
+  webhookId: string,
+  event: webhooks.WebhookPayload,
+): Promise<PolarWebhookOutcome> {
+  return db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(polarWebhookEventTable)
+      .values({ id: webhookId, type: event.type })
+      .onConflictDoNothing()
+      .returning({ id: polarWebhookEventTable.id });
+
+    if (inserted.length === 0) {
+      return 'duplicate';
+    }
+
+    if (event.type !== 'customer.state_changed') {
+      return 'ignored';
+    }
+
+    const parsedTimestamp = new Date(event.timestamp);
+    const eventTimestamp = Number.isNaN(parsedTimestamp.getTime()) ? new Date() : parsedTimestamp;
+
+    await applyCustomerState({ state: event.data, eventTimestamp }, tx);
+
+    return 'processed';
+  });
+}
+
+export async function getMyBillingSummary(userId: string, planOverride?: PlanTier): Promise<BillingSummary> {
+  const availability = getPolarAvailability();
+  const [plan, [account]] = await Promise.all([
+    planOverride ? Promise.resolve(planOverride) : getUserPlan(userId),
+    db.select().from(billingAccountTable).where(eq(billingAccountTable.userId, userId)).limit(1),
+  ]);
+
+  const subscription: BillingSubscriptionSummary | null =
+    account && (account.subscriptionId || account.subscriptionStatus)
+      ? {
+          status: account.subscriptionStatus,
+          interval: account.billingInterval,
+          currentPeriodEnd: account.currentPeriodEnd,
+          cancelAtPeriodEnd: account.cancelAtPeriodEnd,
+        }
+      : null;
+
+  return {
+    plan,
+    limits: getPlanLimits(plan),
+    polarConfigured: availability.available,
+    polarEnvironment: availability.available ? availability.environment : null,
+    unavailableReason: availability.available ? null : availability.message,
+    subscription,
+    hasPortal: availability.available && Boolean(account?.polarCustomerId),
+  };
+}
+
+export type PolarClient = ReturnType<typeof getPolarClient>;
+
+export async function createMyCheckoutSession(input: {
+  userId: string;
+  product: PolarProductKey;
+  polarClient?: PolarClient;
+}): Promise<{ url: string }> {
+  let polar = input.polarClient;
+
+  if (!polar) {
+    const availability = getPolarAvailability();
+
+    if (!availability.available) {
+      throw new UserFacingError(availability.message);
+    }
+
+    polar = getPolarClient();
+  }
+
+  const [[account], [billing]] = await Promise.all([
+    db.select({ email: user.email, name: user.name }).from(user).where(eq(user.id, input.userId)).limit(1),
+    db
+      .select({ plan: billingAccountTable.plan, subscriptionId: billingAccountTable.subscriptionId })
+      .from(billingAccountTable)
+      .where(eq(billingAccountTable.userId, input.userId))
+      .limit(1),
+  ]);
+
+  if (!account) {
+    throw new Error('User not found');
+  }
+
+  if (billing?.plan === 'pro' && billing.subscriptionId) {
+    throw new UserFacingError('You already have an active Pro subscription. Switch plans in the billing portal.');
+  }
+
+  const externalProducts: PolarProductKey[] =
+    input.product === 'pro_annual' ? ['pro_annual', 'pro_monthly'] : ['pro_monthly', 'pro_annual'];
+
+  const checkout = await polar.checkouts.create({
+    external_products: externalProducts,
+    external_customer_id: input.userId,
+    customer_email: account.email,
+    customer_name: account.name,
+    success_url: getBillingSettingsUrl({ checkout: 'success' }),
+    return_url: getBillingSettingsUrl(),
+  });
+
+  return { url: checkout.url };
+}
+
+export async function createMyPortalSession(input: {
+  userId: string;
+  polarClient?: PolarClient;
+}): Promise<{ url: string }> {
+  let polar = input.polarClient;
+
+  if (!polar) {
+    const availability = getPolarAvailability();
+
+    if (!availability.available) {
+      throw new UserFacingError(availability.message);
+    }
+
+    polar = getPolarClient();
+  }
+
+  const [billing] = await db
+    .select({ polarCustomerId: billingAccountTable.polarCustomerId })
+    .from(billingAccountTable)
+    .where(eq(billingAccountTable.userId, input.userId))
+    .limit(1);
+
+  try {
+    const session = await polar.customerSessions.create(
+      billing?.polarCustomerId
+        ? { customer_id: billing.polarCustomerId, return_url: getBillingSettingsUrl() }
+        : { external_customer_id: input.userId, return_url: getBillingSettingsUrl() },
+    );
+
+    return { url: session.customer_portal_url };
+  } catch (error) {
+    if (error instanceof PolarClientError && error.statusCode === 404) {
+      throw new UserFacingError('No billing account found yet.');
+    }
+
+    throw error;
+  }
+}
+
+export async function syncMyBillingState(
+  userId: string,
+  options: { polarClient?: PolarClient; now?: Date } = {},
+): Promise<BillingSummary> {
+  let polar = options.polarClient;
+
+  if (!polar) {
+    if (!getPolarAvailability().available) {
+      return getMyBillingSummary(userId);
+    }
+
+    polar = getPolarClient();
+  }
+
+  const now = options.now ?? new Date();
+
+  try {
+    const state = await polar.customers.getStateExternal(userId);
+    await applyCustomerState({ state, eventTimestamp: now, now });
+  } catch (error) {
+    if (!(error instanceof PolarClientError && error.statusCode === 404)) {
+      throw error;
+    }
+  }
+
+  return getMyBillingSummary(userId);
+}
