@@ -98,9 +98,21 @@ export function CollectionNotifications({
           <SparklesIcon />
           <AlertTitle>Notifications are included with Pro</AlertTitle>
           <AlertDescription>
-            {data.destinations.length > 0
-              ? `Your saved routes for ${data.collection.name} are paused and kept intact. Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to resume delivery.`
-              : `Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to send renewal reminders and monthly overviews from ${data.collection.name}.`}
+            {data.destinations.length > 0 ? (
+              <>
+                Your saved routes for {data.collection.name} are paused and kept
+                intact. <Link to="/settings/billing">Upgrade to Pro</Link> ($
+                {PLAN_PRICING.pro.monthlyPriceUsd}/month or $
+                {PLAN_PRICING.pro.annualPriceUsd}/year) to resume delivery.
+              </>
+            ) : (
+              <>
+                <Link to="/settings/billing">Upgrade to Pro</Link> ($
+                {PLAN_PRICING.pro.monthlyPriceUsd}/month or $
+                {PLAN_PRICING.pro.annualPriceUsd}/year) to send renewal
+                reminders and monthly overviews from {data.collection.name}.
+              </>
+            )}
           </AlertDescription>
         </Alert>
       ) : data.schedule ? null : (

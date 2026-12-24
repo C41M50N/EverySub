@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useRouteContext } from '@tanstack/react-router';
 import {
   BellIcon,
+  CreditCardIcon,
   FileTextIcon,
   LayoutDashboardIcon,
   LogOutIcon,
@@ -120,7 +121,7 @@ export function AppSidebar() {
                 <DropdownMenuLabel className="truncate">
                   {user.email}
                 </DropdownMenuLabel>
-                {import.meta.env.DEV && plan ? (
+                {import.meta.env.DEV && plan && !plan.polarConfigured ? (
                   <>
                     <DropdownMenuItem
                       disabled={setDevPlan.isPending}
@@ -240,6 +241,26 @@ export function AppSidebar() {
                       className="h-5 px-1.5 text-[11px]"
                     >
                       Pro
+                    </Badge>
+                  ) : null}
+                </div>
+              </SidebarMenuButton>
+            </Link>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <Link to="/settings/billing">
+              <SidebarMenuButton size="lg">
+                <div className="flex w-full items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <CreditCardIcon />
+                    <span>Billing</span>
+                  </div>
+                  {plan ? (
+                    <Badge
+                      variant="secondary"
+                      className="h-5 px-1.5 text-[11px]"
+                    >
+                      {plan.limits.label}
                     </Badge>
                   ) : null}
                 </div>

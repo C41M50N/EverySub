@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { SparklesIcon } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -56,9 +56,23 @@ function NotificationSettingsPage() {
           <SparklesIcon />
           <AlertTitle>Notifications are included with Pro</AlertTitle>
           <AlertDescription>
-            {data.destinations.length > 0
-              ? `Your saved destinations and collection routes are paused and kept intact. Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to resume renewal reminders and monthly overviews.`
-              : `Upgrade to Pro ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to get renewal reminders and monthly overviews by email, Discord, or webhook.`}
+            {data.destinations.length > 0 ? (
+              <>
+                Your saved destinations and collection routes are paused and
+                kept intact. <Link to="/settings/billing">Upgrade to Pro</Link>{' '}
+                ($
+                {PLAN_PRICING.pro.monthlyPriceUsd}/month or $
+                {PLAN_PRICING.pro.annualPriceUsd}/year) to resume renewal
+                reminders and monthly overviews.
+              </>
+            ) : (
+              <>
+                <Link to="/settings/billing">Upgrade to Pro</Link> ($
+                {PLAN_PRICING.pro.monthlyPriceUsd}/month or $
+                {PLAN_PRICING.pro.annualPriceUsd}/year) to get renewal reminders
+                and monthly overviews by email, Discord, or webhook.
+              </>
+            )}
           </AlertDescription>
         </Alert>
       )}

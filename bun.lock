@@ -10,6 +10,8 @@
         "@cbuff/ai": "^3.0.0",
         "@date-fns/tz": "^1.5.0",
         "@fontsource-variable/inter": "^5.2.8",
+        "@polar-sh/config": "^1.0.1",
+        "@polar-sh/sdk": "^1.9.0",
         "@tailwindcss/vite": "^4.3.2",
         "@tanstack/react-devtools": "^0.10.13",
         "@tanstack/react-query": "^5.105.0",
@@ -515,6 +517,10 @@
     "@oxlint/binding-win32-x64-msvc": ["@oxlint/binding-win32-x64-msvc@1.94.0", "", { "os": "win32", "cpu": "x64" }, "sha512-I3eZdd4bemIJQDNv9XDV/FEofDxIoN32tzCv98wIgLdW05EqxZb5hF4AwPrRzHD/dQhl0n7KgPy5AQPfM0HWrA=="],
 
     "@playwright/test": ["@playwright/test@1.65.0", "", { "dependencies": { "playwright": "1.65.0" }, "bin": { "playwright": "cli.js" } }, "sha512-iGURLGuKDLakSEl7Pgfv8h7f+XLT+V861Wfhz0zlEl5nyFuKUopdkFBPKqTllTUp06aOwPuH8iuUEb3yp3MpbQ=="],
+
+    "@polar-sh/config": ["@polar-sh/config@1.0.1", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "effect": "^4.2.0" } }, "sha512-zENl9ABEtvdabgIrK5oAl+2+SF9W4pPHPEkNe8c5gfuGDaUIC14w7/WbSIjQq1498tJ3b8B31nwAMe11Zd/Hjw=="],
+
+    "@polar-sh/sdk": ["@polar-sh/sdk@1.9.0", "", { "peerDependencies": { "@aws-sdk/client-sts": "^3.1185.0", "@opentelemetry/api": "^1.9.1", "@opentelemetry/otlp-transformer": "^0.223.0", "@opentelemetry/resources": "^2.12.0", "@opentelemetry/sdk-metrics": "^2.12.0", "@opentelemetry/sdk-trace": "^2.12.0", "@vercel/oidc": "^5.0.1 || ^6.0.0", "google-auth-library": "^11.3.4", "ioredis": "^5.11.0" }, "optionalPeers": ["@aws-sdk/client-sts", "@opentelemetry/api", "@opentelemetry/otlp-transformer", "@opentelemetry/resources", "@opentelemetry/sdk-metrics", "@opentelemetry/sdk-trace", "@vercel/oidc", "google-auth-library", "ioredis"] }, "sha512-XOxzqTlVRM2yV7/6Ptw4KRdOasyxjnBlshQNijST/D9MwmvJpxgSxTifu3yJCuM6L9WCnJpeP7AFZDByIrA05A=="],
 
     "@react-email/render": ["@react-email/render@2.1.0", "", { "dependencies": { "entities": "^4.5.0", "html-to-text": "^9.0.5", "html5parser": "^3.0.0", "prettier": "^3.5.3" }, "peerDependencies": { "react": "^18.0 || ^19.0 || ^19.0.0-rc", "react-dom": "^18.0 || ^19.0 || ^19.0.0-rc" } }, "sha512-F+zE3O6d6sW6Aj2UjvZAA17R7tJKM7kcq2mgV6k4HCT8jeLLFaVP2txMtH1lgqYFRMZ0Gxsd37q2PRyiXLXXxA=="],
 
@@ -1023,6 +1029,8 @@
     "dunder-proto": ["dunder-proto@1.0.1", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.1", "es-errors": "^1.3.0", "gopd": "^1.2.0" } }, "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A=="],
 
     "ee-first": ["ee-first@1.1.1", "", {}, "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow=="],
+
+    "effect": ["effect@4.2.2", "", {}, "sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg=="],
 
     "electron-to-chromium": ["electron-to-chromium@1.5.307", "", {}, "sha512-5z3uFKBWjiNR44nFcYdkcXjKMbg5KXNdciu7mhTPo9tB7NbqSNP2sSnGR+fqknZSCwKkBN+oxiiajWs4dT6ORg=="],
 

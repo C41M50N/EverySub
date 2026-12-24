@@ -42,6 +42,7 @@ Production credentials live in Railway shared variables; the IaC file contains o
 - Production's app services use the literal `https://everysub.app` for `BETTER_AUTH_URL` from IaC. Set local `BETTER_AUTH_URL` to `https://dev.everysub.com`.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - `LOGO_DEV_SECRET_KEY`, `LOGO_DEV_PUBLISHABLE_KEY`, `OPENAI_API_KEY` (optional; empty disables the corresponding feature).
+- `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET` (optional; billing stays unconfigured and all users fall back to `DEFAULT_PLAN` until both are configured). Production sets `POLAR_ENVIRONMENT` to `production` from IaC.
 - `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, `RESEND_WEBHOOK_SECRET` (optional; email stays unavailable until all are configured).
 
 Production `DATABASE_URL` references `Postgres.DATABASE_URL` over Railway private networking. Local development uses development Postgres's `DATABASE_PUBLIC_URL`. Never put secret values into the IaC file or commit `.env.local`. Adding a new shared variable also requires a reference on each production service that needs it.
@@ -68,6 +69,12 @@ The sending domain is `mail.everysub.app`, with sender `EverySub <notifications@
 Create the production webhook at `https://everysub.app/api/webhooks/resend`, subscribe to `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, and `email.suppressed`, then save its signing secret as production's shared `RESEND_WEBHOOK_SECRET`. Redeploy both production app services so the web receiver and job runner pick it up.
 
 Local development email remains unavailable while its signing secret is empty. Use a separate Resend workspace if enabling email locally: account-wide events should reach the app that owns the email, rather than retry against a different database.
+
+## Polar billing
+
+Polar pricing-as-code is defined in `polar.config.ts`. Keep the production organization synced with `polar config push` (and verify with `polar config validate`).
+
+Create an organization access token with `checkouts:write`, `customer_sessions:write`, and `customers:read`, and save it as production's shared `POLAR_ACCESS_TOKEN`. Create a production webhook endpoint at `https://everysub.app/api/webhooks/polar` using API version `2027-01`, subscribed to `customer.state_changed`, and save its signing secret as production's shared `POLAR_WEBHOOK_SECRET`. Both `web` and `scheduled-jobs` reference these shared variables and `POLAR_ENVIRONMENT=production` from IaC so plan checks stay consistent across requests and background notification jobs.
 
 ## Verify a release
 

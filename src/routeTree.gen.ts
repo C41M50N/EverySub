@@ -16,9 +16,11 @@ import { Route as ProtectedDashboardRouteImport } from './routes/_protected/dash
 import { Route as ProtectedSettingsRouteRouteImport } from './routes/_protected/settings/route'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ProtectedCCollectionIdRouteRouteImport } from './routes/_protected/c.$collectionId/route'
+import { Route as ProtectedSettingsBillingRouteImport } from './routes/_protected/settings/billing'
 import { Route as ProtectedSettingsNotificationsRouteImport } from './routes/_protected/settings/notifications'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiSubscriptionsExportRouteImport } from './routes/api/subscriptions/export'
+import { Route as ApiWebhooksPolarRouteImport } from './routes/api/webhooks/polar'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ProtectedCCollectionIdDashboardRouteImport } from './routes/_protected/c.$collectionId/dashboard'
 import { Route as ProtectedCCollectionIdInvoicesRouteImport } from './routes/_protected/c.$collectionId/invoices'
@@ -60,6 +62,12 @@ const ProtectedCCollectionIdRouteRoute =
     path: '/c/$collectionId',
     getParentRoute: () => ProtectedRouteRoute,
   } as any)
+const ProtectedSettingsBillingRoute =
+  ProtectedSettingsBillingRouteImport.update({
+    id: '/billing',
+    path: '/billing',
+    getParentRoute: () => ProtectedSettingsRouteRoute,
+  } as any)
 const ProtectedSettingsNotificationsRoute =
   ProtectedSettingsNotificationsRouteImport.update({
     id: '/notifications',
@@ -74,6 +82,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 const ApiSubscriptionsExportRoute = ApiSubscriptionsExportRouteImport.update({
   id: '/api/subscriptions/export',
   path: '/api/subscriptions/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksPolarRoute = ApiWebhooksPolarRouteImport.update({
+  id: '/api/webhooks/polar',
+  path: '/api/webhooks/polar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWebhooksResendRoute = ApiWebhooksResendRouteImport.update({
@@ -113,9 +126,11 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof ProtectedDashboardRoute
   '/api/health': typeof ApiHealthRoute
   '/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
+  '/settings/billing': typeof ProtectedSettingsBillingRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
+  '/api/webhooks/polar': typeof ApiWebhooksPolarRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/c/$collectionId/dashboard': typeof ProtectedCCollectionIdDashboardRoute
   '/c/$collectionId/invoices': typeof ProtectedCCollectionIdInvoicesRoute
@@ -129,9 +144,11 @@ export interface FileRoutesByTo {
   '/dashboard': typeof ProtectedDashboardRoute
   '/api/health': typeof ApiHealthRoute
   '/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
+  '/settings/billing': typeof ProtectedSettingsBillingRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
+  '/api/webhooks/polar': typeof ApiWebhooksPolarRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/c/$collectionId/dashboard': typeof ProtectedCCollectionIdDashboardRoute
   '/c/$collectionId/invoices': typeof ProtectedCCollectionIdInvoicesRoute
@@ -147,9 +164,11 @@ export interface FileRoutesById {
   '/_protected/dashboard': typeof ProtectedDashboardRoute
   '/api/health': typeof ApiHealthRoute
   '/_protected/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
+  '/_protected/settings/billing': typeof ProtectedSettingsBillingRoute
   '/_protected/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
+  '/api/webhooks/polar': typeof ApiWebhooksPolarRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/_protected/c/$collectionId/dashboard': typeof ProtectedCCollectionIdDashboardRoute
   '/_protected/c/$collectionId/invoices': typeof ProtectedCCollectionIdInvoicesRoute
@@ -165,9 +184,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/api/health'
     | '/c/$collectionId'
+    | '/settings/billing'
     | '/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
+    | '/api/webhooks/polar'
     | '/api/webhooks/resend'
     | '/c/$collectionId/dashboard'
     | '/c/$collectionId/invoices'
@@ -181,9 +202,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/api/health'
     | '/c/$collectionId'
+    | '/settings/billing'
     | '/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
+    | '/api/webhooks/polar'
     | '/api/webhooks/resend'
     | '/c/$collectionId/dashboard'
     | '/c/$collectionId/invoices'
@@ -198,9 +221,11 @@ export interface FileRouteTypes {
     | '/_protected/dashboard'
     | '/api/health'
     | '/_protected/c/$collectionId'
+    | '/_protected/settings/billing'
     | '/_protected/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
+    | '/api/webhooks/polar'
     | '/api/webhooks/resend'
     | '/_protected/c/$collectionId/dashboard'
     | '/_protected/c/$collectionId/invoices'
@@ -215,6 +240,7 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiSubscriptionsExportRoute: typeof ApiSubscriptionsExportRoute
+  ApiWebhooksPolarRoute: typeof ApiWebhooksPolarRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
 }
 
@@ -269,6 +295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedCCollectionIdRouteRouteImport
       parentRoute: typeof ProtectedRouteRoute
     }
+    '/_protected/settings/billing': {
+      id: '/_protected/settings/billing'
+      path: '/billing'
+      fullPath: '/settings/billing'
+      preLoaderRoute: typeof ProtectedSettingsBillingRouteImport
+      parentRoute: typeof ProtectedSettingsRouteRoute
+    }
     '/_protected/settings/notifications': {
       id: '/_protected/settings/notifications'
       path: '/notifications'
@@ -288,6 +321,13 @@ declare module '@tanstack/react-router' {
       path: '/api/subscriptions/export'
       fullPath: '/api/subscriptions/export'
       preLoaderRoute: typeof ApiSubscriptionsExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/polar': {
+      id: '/api/webhooks/polar'
+      path: '/api/webhooks/polar'
+      fullPath: '/api/webhooks/polar'
+      preLoaderRoute: typeof ApiWebhooksPolarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/webhooks/resend': {
@@ -329,11 +369,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface ProtectedSettingsRouteRouteChildren {
+  ProtectedSettingsBillingRoute: typeof ProtectedSettingsBillingRoute
   ProtectedSettingsNotificationsRoute: typeof ProtectedSettingsNotificationsRoute
 }
 
 const ProtectedSettingsRouteRouteChildren: ProtectedSettingsRouteRouteChildren =
   {
+    ProtectedSettingsBillingRoute: ProtectedSettingsBillingRoute,
     ProtectedSettingsNotificationsRoute: ProtectedSettingsNotificationsRoute,
   }
 
@@ -387,6 +429,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiSubscriptionsExportRoute: ApiSubscriptionsExportRoute,
+  ApiWebhooksPolarRoute: ApiWebhooksPolarRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
 }
 export const routeTree = rootRouteImport

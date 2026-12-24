@@ -17,7 +17,7 @@ export function DevPlanCard() {
   const { data: plan } = useQuery(planQueryOptions());
   const setDevPlan = useSetDevPlan();
 
-  if (!import.meta.env.DEV) {
+  if (!import.meta.env.DEV || plan?.polarConfigured) {
     return null;
   }
 

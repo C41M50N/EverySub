@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { billingQueryKey } from '@/features/billing/queries';
 import { smartImportStatusQueryKey } from '@/features/imports/queries';
 import { notificationsQueryKey } from '@/features/notifications/queries';
 import { onboardingQueryKey } from '@/features/onboarding/queries';
@@ -14,6 +15,7 @@ export function useSetDevPlan() {
     mutationFn: (tier: PlanTier) => setDevPlan({ data: { tier } }),
     onSuccess: () =>
       Promise.all([
+        queryClient.invalidateQueries({ queryKey: billingQueryKey }),
         queryClient.invalidateQueries({ queryKey: planQueryKey }),
         queryClient.invalidateQueries({ queryKey: notificationsQueryKey }),
         queryClient.invalidateQueries({ queryKey: smartImportStatusQueryKey }),
