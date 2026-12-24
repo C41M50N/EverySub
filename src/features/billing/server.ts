@@ -37,7 +37,7 @@ export const POLAR_MIN_WEBHOOK_API_VERSION = '2027-01';
 
 export type PolarWebhookOutcome = 'processed' | 'duplicate' | 'ignored' | 'unsupported_version';
 
-export function isSupportedPolarWebhookVersion(version: string): boolean {
+function isSupportedPolarWebhookVersion(version: string): boolean {
   return /^\d{4}-\d{2}$/.test(version) && version >= POLAR_MIN_WEBHOOK_API_VERSION;
 }
 
@@ -66,7 +66,7 @@ async function resolveUserIdForCustomerState(
   return existingAccount?.userId ?? null;
 }
 
-export async function applyCustomerState(
+async function applyCustomerState(
   input: { state: models.CustomerState; eventTimestamp?: string | null; now?: Date },
   executor: DbExecutor = db,
 ): Promise<{ applied: boolean; userId: string | null }> {
@@ -81,7 +81,6 @@ export async function applyCustomerState(
   const webhookTimestamp = input.eventTimestamp ?? null;
 
   const run = async (tx: DbExecutor) => {
-    // Serialize webhook updates and live refreshes for the same user.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`billing:${userId}`}))`);
 
     if (webhookTimestamp !== null) {
@@ -115,7 +114,6 @@ export async function applyCustomerState(
             lastEventTimestamp: timestampExpr,
             syncedAt: now,
           },
-          // Reject stale or equal-timestamp webhooks; keep microsecond ordering in Postgres.
           setWhere: sql`${billingAccountTable.lastEventTimestamp} is null or ${billingAccountTable.lastEventTimestamp} < ${timestampExpr}`,
         })
         .returning({ userId: billingAccountTable.userId });

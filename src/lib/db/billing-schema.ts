@@ -9,8 +9,6 @@ export const billingIntervalEnum = pgEnum('billing_interval', ['month', 'year'])
 export type BillingPlan = (typeof billingPlanEnum.enumValues)[number];
 export type BillingInterval = (typeof billingIntervalEnum.enumValues)[number];
 
-// Local mirror of each user's Polar entitlement state so hot-path limit checks
-// and scheduled jobs read Postgres instead of calling Polar on every request.
 export const billingAccountTable = pgTable('billing_accounts', {
   userId: text('user_id')
     .primaryKey()
@@ -22,7 +20,6 @@ export const billingAccountTable = pgTable('billing_accounts', {
   billingInterval: billingIntervalEnum('billing_interval'),
   currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
   cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
-  // Guards against out-of-order webhooks overwriting newer Polar state.
   lastEventTimestamp: timestamp('last_event_timestamp', { withTimezone: true }),
   syncedAt: timestamp('synced_at', { withTimezone: true }).defaultNow().notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -32,7 +29,6 @@ export const billingAccountTable = pgTable('billing_accounts', {
     .notNull(),
 });
 
-// Polar webhook message IDs already handled, so redelivered events are ignored.
 export const polarWebhookEventTable = pgTable('polar_webhook_events', {
   id: text('id').primaryKey(),
   type: text('type').notNull(),

@@ -9,7 +9,7 @@ export const POLAR_PRO_BENEFIT_KEY = 'pro' as const;
 
 export type PolarAvailability = { available: true; environment: Environment } | { available: false; message: string };
 
-export function getPolarAccessToken(): string | null {
+function getPolarAccessToken(): string | null {
   const token = ENV.POLAR_ACCESS_TOKEN?.trim();
 
   return token ? token : null;
@@ -21,7 +21,7 @@ export function getPolarWebhookSecret(): string | null {
   return secret ? secret : null;
 }
 
-export function getPolarEnvironment(): Environment {
+function getPolarEnvironment(): Environment {
   return ENV.POLAR_ENVIRONMENT?.trim().toLowerCase() === 'production' ? 'production' : 'sandbox';
 }
 

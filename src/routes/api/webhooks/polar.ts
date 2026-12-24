@@ -19,7 +19,6 @@ async function handlePolarWebhook(request: Request): Promise<Response> {
     return new Response('Payload Too Large', { status: 413 });
   }
 
-  // Signature verification covers the exact raw bytes Polar sent.
   const body = await request.text();
 
   if (Buffer.byteLength(body, 'utf8') > MAX_BODY_BYTES) {

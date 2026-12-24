@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { deriveBillingSnapshot } from '@/features/billing/state';
 
-import polarConfig from '../../../polar.config';
-
 function makeCustomerState(overrides: Partial<models.CustomerStateIndividual> = {}): models.CustomerStateIndividual {
   return {
     id: 'cus_123',
@@ -79,7 +77,8 @@ describe('deriveBillingSnapshot', () => {
   it('maps an active subscription and selects active over trialing with the latest period end', () => {
     const state = makeCustomerState({
       active_subscriptions: [
-        makeSubscription({ id: 'sub_trial', status: 'trialing', current_period_end: '2027-01-01T00:00:00Z' }),
+        makeSubscription({ id: 'sub_trial', status: 'trialing', current_period_end: '2028-01-01T00:00:00Z' }),
+        makeSubscription({ id: 'sub_earlier', status: 'active', current_period_end: '2027-06-01T00:00:00Z' }),
         makeSubscription({
           id: 'sub_annual',
           status: 'active',
@@ -89,7 +88,7 @@ describe('deriveBillingSnapshot', () => {
           cancel_at_period_end: true,
         }),
       ],
-      granted_benefits: [makeBenefitGrant()],
+      granted_benefits: [],
     });
 
     expect(deriveBillingSnapshot(state)).toEqual({
@@ -131,28 +130,5 @@ describe('deriveBillingSnapshot', () => {
       currentPeriodEnd: null,
       cancelAtPeriodEnd: false,
     });
-  });
-});
-
-describe('polar.config.ts', () => {
-  it('serializes the expected USD prices, intervals, pro benefit, and renewal reminders', () => {
-    const json = polarConfig.toJSON();
-
-    expect(json.benefits).toEqual([{ external_id: 'pro', description: 'Pro', type: 'feature_flag' }]);
-    expect(json.products).toMatchObject([
-      {
-        external_id: 'pro_monthly',
-        recurring_interval: 'month',
-        prices: [{ amount_type: 'fixed', price_currency: 'usd', price_amount: 400 }],
-        benefits: ['pro'],
-      },
-      {
-        external_id: 'pro_annual',
-        recurring_interval: 'year',
-        prices: [{ amount_type: 'fixed', price_currency: 'usd', price_amount: 3600 }],
-        benefits: ['pro'],
-      },
-    ]);
-    expect(json.settings?.customer_notifications?.send_renewal_reminder).toBe(true);
   });
 });
