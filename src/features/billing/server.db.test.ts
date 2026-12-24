@@ -19,6 +19,7 @@ function makeStateChangedEvent(input: {
   userId: string;
   customerId?: string;
   timestamp: string;
+  apiVersion?: string;
   pro?: boolean;
   interval?: 'month' | 'year';
   cancelAtPeriodEnd?: boolean;
@@ -95,7 +96,7 @@ function makeStateChangedEvent(input: {
     timestamp: input.timestamp,
     organization_id: 'org_test',
     external_organization_id: null,
-    api_version: '2027-01',
+    api_version: input.apiVersion ?? '2027-01',
     data: state,
   };
 }
@@ -108,7 +109,7 @@ it('syncs Pro upgrades, deduplicates webhooks, ignores out-of-order events, and 
 
   const upgrade = makeStateChangedEvent({
     userId: alice.userId,
-    timestamp: '2026-10-02T12:00:00Z',
+    timestamp: '2026-10-02T12:00:00.123900Z',
     pro: true,
     interval: 'year',
   });
@@ -123,16 +124,25 @@ it('syncs Pro upgrades, deduplicates webhooks, ignores out-of-order events, and 
     ]),
   );
 
-  // Delayed Free webhook with an older timestamp must not overwrite the newer Pro state.
-  const staleDowngrade = makeStateChangedEvent({
+  // An older event within the same millisecond must not overwrite the newer Pro state.
+  const staleMicrosecondDowngrade = makeStateChangedEvent({
     userId: alice.userId,
-    timestamp: '2026-10-01T12:00:00Z',
+    timestamp: '2026-10-02T12:00:00.123100Z',
     pro: false,
   });
-  expect(await handlePolarWebhookEvent('wh_stale', staleDowngrade)).toBe('processed');
+  expect(await handlePolarWebhookEvent('wh_stale', staleMicrosecondDowngrade)).toBe('processed');
   expect(await getSyncedUserPlan(alice.userId)).toBe('pro');
 
-  // Newer revocation downgrades to Free while preserving polarCustomerId for portal access.
+  // Pre-2027-01 payloads lack external_benefit_id and must be rejected before persistence.
+  const legacyVersion = makeStateChangedEvent({
+    userId: alice.userId,
+    timestamp: '2026-10-03T00:00:00Z',
+    apiVersion: '2026-10',
+    pro: false,
+  });
+  expect(await handlePolarWebhookEvent('wh_legacy', legacyVersion)).toBe('unsupported_version');
+  expect(await getSyncedUserPlan(alice.userId)).toBe('pro');
+
   const downgrade = makeStateChangedEvent({
     userId: alice.userId,
     timestamp: '2026-11-01T00:00:00Z',
@@ -149,7 +159,6 @@ it('syncs Pro upgrades, deduplicates webhooks, ignores out-of-order events, and 
     billingInterval: null,
   });
 
-  // Unknown external user IDs are acknowledged without inserting billing rows.
   const unknownUserEvent = makeStateChangedEvent({
     userId: 'nonexistent_user',
     timestamp: '2026-11-02T00:00:00Z',
@@ -197,7 +206,6 @@ it('creates checkouts with product order, blocks duplicate Pro checkouts, opens 
     'No billing account found yet.',
   );
 
-  // Returning from checkout syncs the live Polar state immediately.
   const liveEvent = makeStateChangedEvent({
     userId: alice.userId,
     timestamp: '2026-10-02T12:00:00Z',
@@ -205,10 +213,10 @@ it('creates checkouts with product order, blocks duplicate Pro checkouts, opens 
     interval: 'month',
   });
   getStateExternal.mockResolvedValueOnce(liveEvent.data);
-  await syncMyBillingState(alice.userId, { polarClient, now: new Date('2026-10-02T12:00:00Z') });
+  // App clock runs 5 minutes ahead of Polar to verify live refresh doesn't advance the webhook watermark.
+  await syncMyBillingState(alice.userId, { polarClient, now: new Date('2026-10-02T12:05:00Z') });
   expect(await getSyncedUserPlan(alice.userId)).toBe('pro');
 
-  // Active Pro subscribers cannot start a second checkout and use the portal instead.
   await expect(createMyCheckoutSession({ userId: alice.userId, product: 'pro_monthly', polarClient })).rejects.toThrow(
     'You already have an active Pro subscription. Switch plans in the billing portal.',
   );
@@ -219,4 +227,12 @@ it('creates checkouts with product order, blocks duplicate Pro checkouts, opens 
     customer_id: `cus_${alice.userId}`,
     return_url: 'http://localhost:3000/settings/billing',
   });
+
+  const laterCancel = makeStateChangedEvent({
+    userId: alice.userId,
+    timestamp: '2026-10-02T12:01:00Z',
+    pro: false,
+  });
+  expect(await handlePolarWebhookEvent('wh_after_sync', laterCancel)).toBe('processed');
+  expect(await getSyncedUserPlan(alice.userId)).toBe('free');
 });

@@ -2,7 +2,7 @@ import { webhooks } from '@polar-sh/sdk/2027-01';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { getPolarWebhookSecret } from '@/features/billing/polar';
-import { handlePolarWebhookEvent } from '@/features/billing/server';
+import { handlePolarWebhookEvent, POLAR_MIN_WEBHOOK_API_VERSION } from '@/features/billing/server';
 
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -61,7 +61,16 @@ async function handlePolarWebhook(request: Request): Promise<Response> {
     throw error;
   }
 
-  await handlePolarWebhookEvent(webhookId, event);
+  const outcome = await handlePolarWebhookEvent(webhookId, event);
+
+  if (outcome === 'unsupported_version') {
+    console.error(
+      `Polar webhook ${webhookId} used API version ${event.api_version}; configure ${POLAR_MIN_WEBHOOK_API_VERSION} or newer.`,
+    );
+    return new Response(`Unsupported webhook API version; configure ${POLAR_MIN_WEBHOOK_API_VERSION}.`, {
+      status: 400,
+    });
+  }
 
   return new Response(null, { status: 202 });
 }

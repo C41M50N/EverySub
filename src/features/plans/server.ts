@@ -11,6 +11,7 @@ export const DEV_PLAN_COOKIE = 'everysub_dev_plan';
 export type PlanSummary = {
   tier: PlanTier;
   limits: PlanLimits;
+  polarConfigured: boolean;
 };
 
 function getDefaultPlan(): PlanTier {
@@ -75,17 +76,11 @@ export async function getSyncedUserPlans(userIds: readonly string[]): Promise<Ma
 }
 
 export async function getUserPlan(userId: string): Promise<PlanTier> {
-  const devOverride = await readDevPlanOverride();
-
-  if (devOverride) {
-    return devOverride;
+  if (isPolarConfigured()) {
+    return getSyncedUserPlan(userId);
   }
 
-  if (!isPolarConfigured()) {
-    return getDefaultPlan();
-  }
-
-  return getSyncedUserPlan(userId);
+  return (await readDevPlanOverride()) ?? getDefaultPlan();
 }
 
 export async function getUserPlans(userIds: readonly string[]): Promise<Map<string, PlanTier>> {
@@ -110,5 +105,5 @@ export async function getUserPlans(userIds: readonly string[]): Promise<Map<stri
 export async function getMyPlanSummary(userId: string, plan?: PlanTier): Promise<PlanSummary> {
   const tier = plan ?? (await getUserPlan(userId));
 
-  return { tier, limits: getPlanLimits(tier) };
+  return { tier, limits: getPlanLimits(tier), polarConfigured: isPolarConfigured() };
 }

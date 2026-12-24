@@ -121,7 +121,7 @@ export function AppSidebar() {
                 <DropdownMenuLabel className="truncate">
                   {user.email}
                 </DropdownMenuLabel>
-                {import.meta.env.DEV && plan ? (
+                {import.meta.env.DEV && plan && !plan.polarConfigured ? (
                   <>
                     <DropdownMenuItem
                       disabled={setDevPlan.isPending}

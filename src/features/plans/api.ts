@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 
 import { requireAuthMiddleware } from '@/features/auth/middleware';
+import { isPolarConfigured } from '@/features/billing/polar';
 import { PLAN_TIERS } from '@/features/plans/config';
 import { DEV_PLAN_COOKIE, getMyPlanSummary } from '@/features/plans/server';
 
@@ -19,6 +20,10 @@ export const setDevPlan = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     if (!import.meta.env?.DEV) {
       throw new Error('Only available in development');
+    }
+
+    if (isPolarConfigured()) {
+      throw new Error('Plan preview is disabled while Polar billing is configured');
     }
 
     const { setCookie } = await import('@tanstack/react-start/server');

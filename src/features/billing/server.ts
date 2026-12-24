@@ -33,7 +33,13 @@ export type BillingSummary = {
   hasPortal: boolean;
 };
 
-export type PolarWebhookOutcome = 'processed' | 'duplicate' | 'ignored';
+export const POLAR_MIN_WEBHOOK_API_VERSION = '2027-01';
+
+export type PolarWebhookOutcome = 'processed' | 'duplicate' | 'ignored' | 'unsupported_version';
+
+export function isSupportedPolarWebhookVersion(version: string): boolean {
+  return /^\d{4}-\d{2}$/.test(version) && version >= POLAR_MIN_WEBHOOK_API_VERSION;
+}
 
 async function resolveUserIdForCustomerState(
   state: models.CustomerState,
@@ -61,7 +67,7 @@ async function resolveUserIdForCustomerState(
 }
 
 export async function applyCustomerState(
-  input: { state: models.CustomerState; eventTimestamp: Date; now?: Date },
+  input: { state: models.CustomerState; eventTimestamp?: string | null; now?: Date },
   executor: DbExecutor = db,
 ): Promise<{ applied: boolean; userId: string | null }> {
   const userId = await resolveUserIdForCustomerState(input.state, executor);
@@ -72,24 +78,57 @@ export async function applyCustomerState(
 
   const snapshot = deriveBillingSnapshot(input.state);
   const now = input.now ?? new Date();
+  const webhookTimestamp = input.eventTimestamp ?? null;
 
-  const updated = await executor
-    .insert(billingAccountTable)
-    .values({
-      userId,
-      polarCustomerId: snapshot.polarCustomerId,
-      plan: snapshot.plan,
-      subscriptionId: snapshot.subscriptionId,
-      subscriptionStatus: snapshot.subscriptionStatus,
-      billingInterval: snapshot.billingInterval,
-      currentPeriodEnd: snapshot.currentPeriodEnd,
-      cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
-      lastEventTimestamp: input.eventTimestamp,
-      syncedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: billingAccountTable.userId,
-      set: {
+  const run = async (tx: DbExecutor) => {
+    // Serialize webhook updates and live refreshes for the same user.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`billing:${userId}`}))`);
+
+    if (webhookTimestamp !== null) {
+      // Pass Polar's raw ISO timestamp to Postgres so microsecond precision is preserved.
+      const timestampExpr = sql`${webhookTimestamp}::timestamptz`;
+
+      const updated = await tx
+        .insert(billingAccountTable)
+        .values({
+          userId,
+          polarCustomerId: snapshot.polarCustomerId,
+          plan: snapshot.plan,
+          subscriptionId: snapshot.subscriptionId,
+          subscriptionStatus: snapshot.subscriptionStatus,
+          billingInterval: snapshot.billingInterval,
+          currentPeriodEnd: snapshot.currentPeriodEnd,
+          cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+          lastEventTimestamp: timestampExpr,
+          syncedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: billingAccountTable.userId,
+          set: {
+            polarCustomerId: snapshot.polarCustomerId,
+            plan: snapshot.plan,
+            subscriptionId: snapshot.subscriptionId,
+            subscriptionStatus: snapshot.subscriptionStatus,
+            billingInterval: snapshot.billingInterval,
+            currentPeriodEnd: snapshot.currentPeriodEnd,
+            cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+            lastEventTimestamp: timestampExpr,
+            syncedAt: now,
+          },
+          // Reject stale or equal-timestamp webhooks; keep microsecond ordering in Postgres.
+          setWhere: sql`${billingAccountTable.lastEventTimestamp} is null or ${billingAccountTable.lastEventTimestamp} < ${timestampExpr}`,
+        })
+        .returning({ userId: billingAccountTable.userId });
+
+      return updated.length > 0;
+    }
+
+    // Live API refreshes update synced state without advancing the Polar webhook watermark,
+    // so clock skew between this server and Polar can never suppress a future webhook.
+    const updated = await tx
+      .insert(billingAccountTable)
+      .values({
+        userId,
         polarCustomerId: snapshot.polarCustomerId,
         plan: snapshot.plan,
         subscriptionId: snapshot.subscriptionId,
@@ -97,21 +136,39 @@ export async function applyCustomerState(
         billingInterval: snapshot.billingInterval,
         currentPeriodEnd: snapshot.currentPeriodEnd,
         cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
-        lastEventTimestamp: input.eventTimestamp,
         syncedAt: now,
-      },
-      // Ignore delayed webhooks older than the last state already persisted.
-      setWhere: sql`${billingAccountTable.lastEventTimestamp} is null or ${billingAccountTable.lastEventTimestamp} <= ${input.eventTimestamp}`,
-    })
-    .returning({ userId: billingAccountTable.userId });
+      })
+      .onConflictDoUpdate({
+        target: billingAccountTable.userId,
+        set: {
+          polarCustomerId: snapshot.polarCustomerId,
+          plan: snapshot.plan,
+          subscriptionId: snapshot.subscriptionId,
+          subscriptionStatus: snapshot.subscriptionStatus,
+          billingInterval: snapshot.billingInterval,
+          currentPeriodEnd: snapshot.currentPeriodEnd,
+          cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+          syncedAt: now,
+        },
+      })
+      .returning({ userId: billingAccountTable.userId });
 
-  return { applied: updated.length > 0, userId };
+    return updated.length > 0;
+  };
+
+  const applied = executor === db ? await db.transaction(run) : await run(executor);
+
+  return { applied, userId };
 }
 
 export async function handlePolarWebhookEvent(
   webhookId: string,
   event: webhooks.WebhookPayload,
 ): Promise<PolarWebhookOutcome> {
+  if (!isSupportedPolarWebhookVersion(event.api_version)) {
+    return 'unsupported_version';
+  }
+
   return db.transaction(async (tx) => {
     const inserted = await tx
       .insert(polarWebhookEventTable)
@@ -127,8 +184,7 @@ export async function handlePolarWebhookEvent(
       return 'ignored';
     }
 
-    const parsedTimestamp = new Date(event.timestamp);
-    const eventTimestamp = Number.isNaN(parsedTimestamp.getTime()) ? new Date() : parsedTimestamp;
+    const eventTimestamp = Number.isNaN(Date.parse(event.timestamp)) ? null : event.timestamp;
 
     await applyCustomerState({ state: event.data, eventTimestamp }, tx);
 
@@ -272,7 +328,7 @@ export async function syncMyBillingState(
 
   try {
     const state = await polar.customers.getStateExternal(userId);
-    await applyCustomerState({ state, eventTimestamp: now, now });
+    await applyCustomerState({ state, now });
   } catch (error) {
     if (!(error instanceof PolarClientError && error.statusCode === 404)) {
       throw error;

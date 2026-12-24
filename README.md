@@ -117,7 +117,7 @@ polar config publish
 To enable live checkout, customer portal, and plan syncing in an environment:
 
 1. Create a Polar organization access token with `checkouts:write`, `customer_sessions:write`, and `customers:read` scopes, and set `POLAR_ACCESS_TOKEN`.
-2. Add a Polar webhook pointing to `https://<your-host>/api/webhooks/polar` subscribed to `customer.state_changed`, and put its signing secret in `POLAR_WEBHOOK_SECRET`.
+2. Add a Polar webhook pointing to `https://<your-host>/api/webhooks/polar` with API version **`2027-01`** (required for `external_benefit_id`), subscribed to `customer.state_changed`, and put its signing secret in `POLAR_WEBHOOK_SECRET`.
 3. Set `POLAR_ENVIRONMENT` to `sandbox` (default) or `production`.
 
 When Polar is unconfigured, checkout and portal actions are unavailable and plans fall back to `DEFAULT_PLAN` (default `pro`) or the local dev plan switcher.
