@@ -6,13 +6,19 @@ import { expect, it, vi } from 'vitest';
 import {
   createMyCheckoutSession,
   createMyPortalSession,
+  getMyBillingSummary,
   handlePolarWebhookEvent,
   syncMyBillingState,
   type PolarClient,
 } from '@/features/billing/server';
+import { MONTHLY_USAGE_WINDOW_MS } from '@/features/imports/usage';
 import { getSyncedUserPlan, getSyncedUserPlans } from '@/features/plans/server';
 import { db } from '@/lib/db';
+import { aiUsageTable } from '@/lib/db/ai-usage-schema';
 import { billingAccountTable, polarWebhookEventTable } from '@/lib/db/billing-schema';
+import { collectionTable } from '@/lib/db/collection-schema';
+import { notificationDestinationTable } from '@/lib/db/notification-schema';
+import { subscriptionTable } from '@/lib/db/subscription-schema';
 import { seedAccount } from '@/test/db';
 
 function makeStateChangedEvent(input: {
@@ -230,4 +236,145 @@ it('creates checkouts with product order, blocks duplicate Pro checkouts, opens 
   });
   expect(await handlePolarWebhookEvent('wh_after_sync', laterCancel)).toBe('processed');
   expect(await getSyncedUserPlan(alice.userId)).toBe('free');
+});
+
+it('counts per-user billing usage across Free lifetime and Pro 30-day smart import windows', async () => {
+  const alice = await seedAccount();
+  const bob = await seedAccount();
+  const now = new Date('2026-10-15T12:00:00Z');
+  const dayMs = 24 * 60 * 60 * 1000;
+  const meta = { modelId: 'gpt-6-sol', fileCount: 1, pageCount: 1 };
+
+  const [aliceWork] = await db
+    .insert(collectionTable)
+    .values({ userId: alice.userId, name: 'Work' })
+    .returning({ id: collectionTable.id });
+
+  await db.insert(collectionTable).values({ userId: bob.userId, name: 'Bob Extra' });
+
+  await db.insert(subscriptionTable).values([
+    {
+      userId: alice.userId,
+      collectionId: alice.collectionId,
+      name: 'Netflix',
+      iconRef: 'netflix',
+      costAmount: 1599,
+      costFrequency: 'monthly',
+      nextInvoiceDate: '2026-11-01',
+    },
+    {
+      userId: alice.userId,
+      collectionId: aliceWork.id,
+      name: 'Linear',
+      iconRef: 'linear',
+      costAmount: 1000,
+      costFrequency: 'monthly',
+      nextInvoiceDate: '2026-11-05',
+    },
+    {
+      userId: bob.userId,
+      collectionId: bob.collectionId,
+      name: 'Spotify',
+      iconRef: 'spotify',
+      costAmount: 1199,
+      costFrequency: 'monthly',
+      nextInvoiceDate: '2026-11-01',
+    },
+  ]);
+
+  await db.insert(notificationDestinationTable).values([
+    { userId: alice.userId, type: 'email', name: 'Account email' },
+    {
+      userId: alice.userId,
+      type: 'webhook',
+      name: 'Ops hook',
+      webhookUrl: 'https://example.com/hook',
+      signingSecret: 'whsec_alice',
+    },
+    { userId: alice.userId, type: 'discord', name: 'Discord', webhookUrl: 'https://discord.com/api/webhooks/1/a' },
+    {
+      userId: bob.userId,
+      type: 'webhook',
+      name: 'Bob hook',
+      webhookUrl: 'https://example.com/bob',
+      signingSecret: 'whsec_bob',
+    },
+  ]);
+
+  await db.insert(aiUsageTable).values([
+    {
+      userId: alice.userId,
+      feature: 'smart_import',
+      status: 'succeeded',
+      createdAt: new Date(now.getTime() - 45 * dayMs),
+      metadata: meta,
+    },
+    {
+      userId: alice.userId,
+      feature: 'smart_import',
+      status: 'succeeded',
+      createdAt: new Date(now.getTime() - MONTHLY_USAGE_WINDOW_MS),
+      metadata: meta,
+    },
+    {
+      userId: alice.userId,
+      feature: 'smart_import',
+      status: 'succeeded',
+      createdAt: new Date(now.getTime() - 10 * dayMs),
+      metadata: meta,
+    },
+    {
+      userId: alice.userId,
+      feature: 'smart_import',
+      status: 'succeeded',
+      createdAt: new Date(now.getTime() - dayMs),
+      metadata: meta,
+    },
+    {
+      userId: alice.userId,
+      feature: 'smart_import',
+      status: 'failed',
+      createdAt: new Date(now.getTime() - 2 * dayMs),
+      metadata: meta,
+    },
+    {
+      userId: alice.userId,
+      feature: 'smart_import',
+      status: 'started',
+      createdAt: new Date(now.getTime() - 60_000),
+      metadata: meta,
+    },
+    {
+      userId: alice.userId,
+      feature: 'smart_import',
+      status: 'cancelled',
+      createdAt: new Date(now.getTime() - dayMs),
+      metadata: meta,
+    },
+    {
+      userId: bob.userId,
+      feature: 'smart_import',
+      status: 'succeeded',
+      createdAt: new Date(now.getTime() - dayMs),
+      metadata: meta,
+    },
+  ]);
+
+  const freeSummary = await getMyBillingSummary(alice.userId, 'free', now);
+  expect(freeSummary.usage).toEqual({
+    collections: 2,
+    subscriptions: 2,
+    webhookDestinations: 2,
+    smartImportsUsed: 4,
+    smartImportsWindow: 'lifetime',
+  });
+
+  const proSummary = await getMyBillingSummary(alice.userId, 'pro', now);
+  expect(proSummary.usage).toEqual({
+    collections: 2,
+    subscriptions: 2,
+    webhookDestinations: 2,
+    smartImportsUsed: 2,
+    smartImportsWindow: 'month',
+  });
 });

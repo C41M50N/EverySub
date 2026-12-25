@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useRouteContext } from '@tanstack/react-router';
 import {
-  BellIcon,
-  CreditCardIcon,
   FileTextIcon,
   LayoutDashboardIcon,
   LogOutIcon,
@@ -37,6 +35,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { getUserAvatarUrl } from '@/features/auth/avatar';
 import { signOut } from '@/features/auth/sign-out';
 import { notificationDestinationsQueryOptions } from '@/features/notifications/queries';
 import { useSetDevPlan } from '@/features/plans/mutations';
@@ -66,9 +65,7 @@ export function AppSidebar() {
     );
 
   const userName = user.name;
-  const userAvatarUrl =
-    user.image ??
-    `https://api.dicebear.com/10.x/initials/svg?seed=${encodeURIComponent(userName)}`;
+  const userAvatarUrl = getUserAvatarUrl(user);
 
   const handleSignOut = () => {
     void signOut();
@@ -135,8 +132,12 @@ export function AppSidebar() {
                     <DropdownMenuSeparator />
                   </>
                 ) : null}
-                <DropdownMenuItem onClick={handleSignOut}>
-                  <MenuActionItem icon={LogOutIcon} label="Log out" />
+                <DropdownMenuItem variant="destructive" onClick={handleSignOut}>
+                  <MenuActionItem
+                    variant="destructive"
+                    icon={LogOutIcon}
+                    label="Log out"
+                  />
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -204,58 +205,28 @@ export function AppSidebar() {
               )}
             </Link>
           </SidebarMenuItem>
-          <SidebarMenuItem>
-            <Link to="/c/$collectionId/settings" params={{ collectionId }}>
-              {({ isActive }) => (
-                <SidebarMenuButton
-                  size="lg"
-                  isActive={isActive}
-                  className="flex items-center gap-3"
-                >
-                  <SettingsIcon />
-                  <span>Settings</span>
-                </SidebarMenuButton>
-              )}
-            </Link>
-          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter className="p-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <Link to="/settings/notifications">
+            <Link
+              to={
+                needsAttention ? '/settings/notifications' : '/settings/general'
+              }
+            >
               <SidebarMenuButton size="lg">
                 <div className="flex w-full items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <BellIcon />
-                    <span>Notifications</span>
+                    <SettingsIcon />
+                    <span>Settings</span>
                   </div>
                   {needsAttention ? (
                     <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-destructive">
                       Attention
                       <span className="sr-only"> needed</span>
                     </span>
-                  ) : !notificationsEnabled ? (
-                    <Badge
-                      variant="secondary"
-                      className="h-5 px-1.5 text-[11px]"
-                    >
-                      Pro
-                    </Badge>
-                  ) : null}
-                </div>
-              </SidebarMenuButton>
-            </Link>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <Link to="/settings/billing">
-              <SidebarMenuButton size="lg">
-                <div className="flex w-full items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <CreditCardIcon />
-                    <span>Billing</span>
-                  </div>
-                  {plan ? (
+                  ) : plan ? (
                     <Badge
                       variant="secondary"
                       className="h-5 px-1.5 text-[11px]"

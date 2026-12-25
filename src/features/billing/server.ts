@@ -1,6 +1,6 @@
 import { PolarClientError } from '@polar-sh/sdk';
 import type { models, webhooks } from '@polar-sh/sdk/2027-01';
-import { eq, sql } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, sql } from 'drizzle-orm';
 
 import {
   getBillingSettingsUrl,
@@ -9,12 +9,25 @@ import {
   type PolarProductKey,
 } from '@/features/billing/polar';
 import { deriveBillingSnapshot } from '@/features/billing/state';
+import { MONTHLY_USAGE_WINDOW_MS } from '@/features/imports/usage';
 import { getPlanLimits, type PlanLimits, type PlanTier } from '@/features/plans/config';
 import { getUserPlan } from '@/features/plans/server';
 import { db, type DbExecutor } from '@/lib/db';
+import { aiUsageTable } from '@/lib/db/ai-usage-schema';
 import { user } from '@/lib/db/auth-schema';
 import { billingAccountTable, polarWebhookEventTable, type BillingInterval } from '@/lib/db/billing-schema';
+import { collectionTable } from '@/lib/db/collection-schema';
+import { notificationDestinationTable } from '@/lib/db/notification-schema';
+import { subscriptionTable } from '@/lib/db/subscription-schema';
 import { UserFacingError } from '@/lib/errors';
+
+export type BillingUsage = {
+  collections: number;
+  subscriptions: number;
+  webhookDestinations: number;
+  smartImportsUsed: number;
+  smartImportsWindow: 'lifetime' | 'month';
+};
 
 export type BillingSubscriptionSummary = {
   status: string | null;
@@ -26,6 +39,7 @@ export type BillingSubscriptionSummary = {
 export type BillingSummary = {
   plan: PlanTier;
   limits: PlanLimits;
+  usage: BillingUsage;
   polarConfigured: boolean;
   polarEnvironment: 'sandbox' | 'production' | null;
   unavailableReason: string | null;
@@ -190,12 +204,47 @@ export async function handlePolarWebhookEvent(
   });
 }
 
-export async function getMyBillingSummary(userId: string, planOverride?: PlanTier): Promise<BillingSummary> {
+export async function getMyBillingSummary(
+  userId: string,
+  planOverride?: PlanTier,
+  now: Date = new Date(),
+): Promise<BillingSummary> {
   const availability = getPolarAvailability();
-  const [plan, [account]] = await Promise.all([
-    planOverride ? Promise.resolve(planOverride) : getUserPlan(userId),
-    db.select().from(billingAccountTable).where(eq(billingAccountTable.userId, userId)).limit(1),
-  ]);
+  const plan = planOverride ?? (await getUserPlan(userId));
+  const limits = getPlanLimits(plan);
+  const smartImportsWindow: BillingUsage['smartImportsWindow'] =
+    limits.smartImport.lifetimeSuccesses !== null ? 'lifetime' : 'month';
+
+  const smartImportWhere =
+    smartImportsWindow === 'lifetime'
+      ? and(
+          eq(aiUsageTable.userId, userId),
+          eq(aiUsageTable.feature, 'smart_import'),
+          eq(aiUsageTable.status, 'succeeded'),
+        )
+      : and(
+          eq(aiUsageTable.userId, userId),
+          eq(aiUsageTable.feature, 'smart_import'),
+          eq(aiUsageTable.status, 'succeeded'),
+          gt(aiUsageTable.createdAt, new Date(now.getTime() - MONTHLY_USAGE_WINDOW_MS)),
+        );
+
+  const [[account], [collectionCount], [subscriptionCount], [webhookDestinationCount], [smartImportCount]] =
+    await Promise.all([
+      db.select().from(billingAccountTable).where(eq(billingAccountTable.userId, userId)).limit(1),
+      db.select({ total: count() }).from(collectionTable).where(eq(collectionTable.userId, userId)),
+      db.select({ total: count() }).from(subscriptionTable).where(eq(subscriptionTable.userId, userId)),
+      db
+        .select({ total: count() })
+        .from(notificationDestinationTable)
+        .where(
+          and(
+            eq(notificationDestinationTable.userId, userId),
+            inArray(notificationDestinationTable.type, ['webhook', 'discord']),
+          ),
+        ),
+      db.select({ total: count() }).from(aiUsageTable).where(smartImportWhere),
+    ]);
 
   const subscription: BillingSubscriptionSummary | null =
     account && (account.subscriptionId || account.subscriptionStatus)
@@ -209,7 +258,14 @@ export async function getMyBillingSummary(userId: string, planOverride?: PlanTie
 
   return {
     plan,
-    limits: getPlanLimits(plan),
+    limits,
+    usage: {
+      collections: collectionCount?.total ?? 0,
+      subscriptions: subscriptionCount?.total ?? 0,
+      webhookDestinations: webhookDestinationCount?.total ?? 0,
+      smartImportsUsed: smartImportCount?.total ?? 0,
+      smartImportsWindow,
+    },
     polarConfigured: availability.available,
     polarEnvironment: availability.available ? availability.environment : null,
     unavailableReason: availability.available ? null : availability.message,
@@ -313,16 +369,15 @@ export async function syncMyBillingState(
   options: { polarClient?: PolarClient; now?: Date } = {},
 ): Promise<BillingSummary> {
   let polar = options.polarClient;
+  const now = options.now ?? new Date();
 
   if (!polar) {
     if (!getPolarAvailability().available) {
-      return getMyBillingSummary(userId);
+      return getMyBillingSummary(userId, undefined, now);
     }
 
     polar = getPolarClient();
   }
-
-  const now = options.now ?? new Date();
 
   try {
     const state = await polar.customers.getStateExternal(userId);
@@ -333,5 +388,5 @@ export async function syncMyBillingState(
     }
   }
 
-  return getMyBillingSummary(userId);
+  return getMyBillingSummary(userId, undefined, now);
 }

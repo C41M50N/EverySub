@@ -1,32 +1,35 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { SparklesIcon } from 'lucide-react';
+import { ArrowRightIcon, WaypointsIcon } from 'lucide-react';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { collectionsQueryOptions } from '@/features/collections/queries';
 import { DestinationsCard } from '@/features/notifications/components/destinations-card';
-import { NotificationAttentionAlert } from '@/features/notifications/components/notification-attention-alert';
 import { ScheduleCard } from '@/features/notifications/components/schedule-card';
 import {
   notificationSettingsQueryOptions,
   type NotificationSettingsData,
 } from '@/features/notifications/queries';
 import { canDeliver } from '@/features/notifications/reminder-setup';
+import {
+  countRoutesByCollection,
+  summarizeCollectionRouting,
+} from '@/features/notifications/summary';
 import { ReminderSetupGuide } from '@/features/onboarding/components/reminder-setup-guide';
 import { validateNotificationSettingsSearch } from '@/features/onboarding/search';
 import { PLAN_PRICING } from '@/features/plans/config';
+import {
+  ProUpgradeBanner,
+  SettingsPage,
+  SettingsPageHeader,
+} from '@/features/settings/components/settings-page';
 import { formatDocumentTitle } from '@/lib/document-title';
 
 export const Route = createFileRoute('/_protected/settings/notifications')({
   validateSearch: validateNotificationSettingsSearch,
-  loaderDeps: ({ search }) => ({ remindersFor: search.remindersFor }),
-  loader: ({ context, deps }) =>
+  loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(notificationSettingsQueryOptions()),
-      // Guided setup names the collection it hands off to.
-      deps.remindersFor
-        ? context.queryClient.ensureQueryData(collectionsQueryOptions())
-        : undefined,
+      context.queryClient.ensureQueryData(collectionsQueryOptions()),
     ]),
   head: () => ({
     meta: [{ title: formatDocumentTitle('Notifications · EverySub') }],
@@ -37,45 +40,27 @@ export const Route = createFileRoute('/_protected/settings/notifications')({
 function NotificationSettingsPage() {
   const { remindersFor } = Route.useSearch();
   const { data } = useSuspenseQuery(notificationSettingsQueryOptions());
+  const { data: collections } = useSuspenseQuery(collectionsQueryOptions());
+  const showConfiguredSections =
+    data.notificationsEnabled && data.schedule !== null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <h1 className="font-heading text-2xl font-semibold">Notifications</h1>
-        <p className="text-sm text-muted-foreground">
-          Get renewal reminders and a monthly overview by email, Discord, or
-          webhook. Dates and amounts come from your schedule; EverySub never
-          confirms payments.
-        </p>
-      </header>
+    <SettingsPage>
+      <SettingsPageHeader
+        eyebrow="Account"
+        title="Notifications"
+        description="Reminders are based on the renewal dates you’ve entered. EverySub never sees or confirms actual payments."
+      />
 
-      {data.notificationsEnabled ? (
-        <NotificationAttentionAlert showSettingsLink={false} />
-      ) : (
-        <Alert>
-          <SparklesIcon />
-          <AlertTitle>Notifications are included with Pro</AlertTitle>
-          <AlertDescription>
-            {data.destinations.length > 0 ? (
-              <>
-                Your saved destinations and collection routes are paused and
-                kept intact. <Link to="/settings/billing">Upgrade to Pro</Link>{' '}
-                ($
-                {PLAN_PRICING.pro.monthlyPriceUsd}/month or $
-                {PLAN_PRICING.pro.annualPriceUsd}/year) to resume renewal
-                reminders and monthly overviews.
-              </>
-            ) : (
-              <>
-                <Link to="/settings/billing">Upgrade to Pro</Link> ($
-                {PLAN_PRICING.pro.monthlyPriceUsd}/month or $
-                {PLAN_PRICING.pro.annualPriceUsd}/year) to get renewal reminders
-                and monthly overviews by email, Discord, or webhook.
-              </>
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
+      {!data.notificationsEnabled ? (
+        <ProUpgradeBanner
+          description={
+            data.destinations.length > 0
+              ? `Your destinations and collection routes are paused and kept intact. Upgrade ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to resume renewal reminders and monthly overviews.`
+              : `Upgrade ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to get renewal reminders and monthly overviews by email, Discord, or webhook.`
+          }
+        />
+      ) : null}
       {remindersFor && data.notificationsEnabled ? (
         <AccountReminderSetup collectionId={remindersFor} data={data} />
       ) : null}
@@ -85,22 +70,82 @@ function NotificationSettingsPage() {
       />
       <DestinationsCard data={data} />
 
-      <section className="space-y-1 text-sm text-muted-foreground">
-        <h2 className="font-medium text-foreground">How delivery works</h2>
-        <p>
-          Each collection chooses which destinations get its reminders and
-          overviews, and which of its subscriptions may appear. A destination
-          receives one grouped reminder a day and one overview a month.
+      {showConfiguredSections && collections.length > 0 ? (
+        <CollectionRoutingStrip data={data} collections={collections} />
+      ) : null}
+
+      {showConfiguredSections ? (
+        <section
+          aria-label="How delivery works"
+          className="grid gap-6 border-t pt-6 text-sm sm:grid-cols-2"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 className="font-medium">
+              One message per destination, per day
+            </h2>
+            <p className="text-pretty text-muted-foreground">
+              Renewals due the same day arrive as one reminder, so a busy day
+              never floods your inbox or channel.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-medium">Retries, then a pause</h2>
+            <p className="text-pretty text-muted-foreground">
+              Failed deliveries retry for about an hour. A destination that
+              rejects a notification, or keeps failing, pauses until you resume
+              it. Resuming doesn’t resend what was missed.
+            </p>
+          </div>
+        </section>
+      ) : null}
+    </SettingsPage>
+  );
+}
+
+function CollectionRoutingStrip({
+  data,
+  collections,
+}: {
+  data: NotificationSettingsData;
+  collections: { id: string; name: string }[];
+}) {
+  const summary = summarizeCollectionRouting(
+    data.destinations,
+    collections.length,
+  );
+  const routeCounts = countRoutesByCollection(data.destinations);
+  const target =
+    collections.find((collection) => !routeCounts.has(collection.id)) ??
+    collections[0];
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border bg-muted/40 px-4 py-3 sm:flex-row sm:items-center">
+      <span
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground ring-1 ring-border"
+        aria-hidden
+      >
+        <WaypointsIcon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-medium">Collection routing</h2>
+        <p className="text-xs text-muted-foreground">
+          Each collection chooses what it sends where. {summary.totalRoutes}{' '}
+          {summary.totalRoutes === 1 ? 'route' : 'routes'} across{' '}
+          {summary.totalCollections}{' '}
+          {summary.totalCollections === 1 ? 'collection' : 'collections'}.
         </p>
-        <p>
-          Failed deliveries retry for about an hour. A destination that rejects
-          a notification, or keeps failing, pauses until you resume it. Resuming
-          doesn’t replay everything that was missed. Only reminders for charges
-          that are still ahead, and the month’s overview through the 7th, can
-          still go out.
-        </p>
-      </section>
-    </div>
+      </div>
+      {target ? (
+        <Link
+          to="/settings/collections/$collectionId"
+          params={{ collectionId: target.id }}
+          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+        >
+          Set up {target.name}
+          <ArrowRightIcon className="size-3.5" aria-hidden />
+        </Link>
+      ) : null}
+    </section>
   );
 }
 
@@ -111,8 +156,8 @@ function AccountReminderSetup({
   collectionId: string;
   data: NotificationSettingsData;
 }) {
-  const { data: collections } = useQuery(collectionsQueryOptions());
-  const collection = collections?.find(
+  const { data: collections } = useSuspenseQuery(collectionsQueryOptions());
+  const collection = collections.find(
     (candidate) => candidate.id === collectionId,
   );
 

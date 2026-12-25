@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { billingQueryKey } from '@/features/billing/queries';
 import { createCollection, deleteCollection, duplicateCollection, renameCollection } from '@/features/collections/api';
 import { collectionsListQueryKey } from '@/features/collections/queries';
 import { notificationsQueryKey } from '@/features/notifications/queries';
@@ -12,9 +13,10 @@ export function useCreateCollection() {
     mutationFn: (name: string) => createCollection({ data: { name } }),
     onSuccess: () => {
       track('collection_created');
-      return queryClient.invalidateQueries({
-        queryKey: collectionsListQueryKey,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: collectionsListQueryKey }),
+        queryClient.invalidateQueries({ queryKey: billingQueryKey }),
+      ]);
     },
   });
 }
@@ -38,11 +40,11 @@ export function useDuplicateCollection() {
 
   return useMutation({
     mutationFn: (collectionId: string) => duplicateCollection({ data: { collectionId } }),
-    onSuccess: () => {
-      return queryClient.invalidateQueries({
-        queryKey: collectionsListQueryKey,
-      });
-    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: collectionsListQueryKey }),
+        queryClient.invalidateQueries({ queryKey: billingQueryKey }),
+      ]),
   });
 }
 
@@ -56,6 +58,7 @@ export function useDeleteCollection() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: collectionsListQueryKey }),
         queryClient.invalidateQueries({ queryKey: notificationsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: billingQueryKey }),
       ]),
   });
 }

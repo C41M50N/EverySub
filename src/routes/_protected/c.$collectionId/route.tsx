@@ -1,10 +1,12 @@
 import { Outlet, createFileRoute, redirect } from '@tanstack/react-router';
+import { useEffect } from 'react';
 
 import { AppSidebar } from '@/components/app-sidebar';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { collectionsQueryOptions } from '@/features/collections/queries';
 import { NotificationAttentionAlert } from '@/features/notifications/components/notification-attention-alert';
 import { planQueryOptions } from '@/features/plans/queries';
+import { setLastVisitedCollectionId } from '@/features/settings/navigation';
 
 export const Route = createFileRoute('/_protected/c/$collectionId')({
   loader: async ({ context, params }) => {
@@ -36,6 +38,12 @@ export const Route = createFileRoute('/_protected/c/$collectionId')({
 });
 
 function CollectionLayout() {
+  const { collectionId } = Route.useParams();
+
+  useEffect(() => {
+    setLastVisitedCollectionId(collectionId);
+  }, [collectionId]);
+
   return (
     <SidebarProvider className="h-svh overflow-hidden">
       <AppSidebar />

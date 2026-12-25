@@ -93,7 +93,7 @@ export function ReminderSetupGuide({
             nativeButton={false}
             render={
               <Link
-                to="/c/$collectionId/settings"
+                to="/settings/collections/$collectionId"
                 params={{ collectionId: collection.id }}
                 search={{ setup: 'reminders' }}
               />
