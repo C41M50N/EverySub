@@ -45,11 +45,13 @@ import { cn } from '@/lib/utils';
 
 type BillingSearch = {
   checkout?: 'success';
+  portal?: 'return';
 };
 
 export const Route = createFileRoute('/_protected/settings/billing')({
   validateSearch: (search): BillingSearch => ({
     checkout: search.checkout === 'success' ? 'success' : undefined,
+    portal: search.portal === 'return' ? 'return' : undefined,
   }),
   loader: ({ context }) =>
     context.queryClient.ensureQueryData(billingSummaryQueryOptions()),
@@ -74,7 +76,7 @@ function formatDate(value: Date | string): string {
 }
 
 function BillingSettingsPage() {
-  const { checkout } = Route.useSearch();
+  const { checkout, portal } = Route.useSearch();
   const navigate = useNavigate({ from: '/settings/billing' });
   const { data } = useSuspenseQuery(billingSummaryQueryOptions());
   const createCheckout = useCreateCheckoutSession();
@@ -87,6 +89,7 @@ function BillingSettingsPage() {
     'syncing' | 'confirmed' | 'pending' | null
   >(() => (checkout === 'success' ? 'syncing' : null));
   const syncedCheckoutRef = useRef(false);
+  const syncedPortalRef = useRef(false);
 
   useEffect(() => {
     if (checkout !== 'success' || syncedCheckoutRef.current) {
@@ -110,6 +113,16 @@ function BillingSettingsPage() {
       },
     });
   }, [checkout, navigate, syncBilling]);
+
+  useEffect(() => {
+    if (portal !== 'return' || syncedPortalRef.current) {
+      return;
+    }
+
+    syncedPortalRef.current = true;
+    void navigate({ search: {}, replace: true });
+    syncBilling.mutate(undefined);
+  }, [portal, navigate, syncBilling]);
 
   function handleCheckout(product: PolarProductKey) {
     setPendingProduct(product);
@@ -201,9 +214,25 @@ function BillingSettingsPage() {
         <Alert>
           <SparklesIcon />
           <AlertTitle>Checkout completed</AlertTitle>
-          <AlertDescription>
-            Polar is still finalizing your subscription. It should appear in a
-            moment. Use Refresh status if it hasn’t updated yet.
+          <AlertDescription className="flex flex-col items-start gap-2.5">
+            <span>
+              Polar is still finalizing your subscription. It should appear in a
+              moment.
+            </span>
+            {data.polarConfigured ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={syncBilling.isPending}
+                onClick={handleRefresh}
+              >
+                <RefreshCwIcon
+                  data-icon="inline-start"
+                  className={syncBilling.isPending ? 'animate-spin' : undefined}
+                />
+                Refresh status
+              </Button>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -247,25 +276,6 @@ function BillingSettingsPage() {
                   `One collection, up to ${PLAN_LIMITS.free.maxSubscriptionsPerCollection} subscriptions per collection, JSON and CSV export, and ${PLAN_LIMITS.free.smartImport.lifetimeSuccesses} starter smart imports. No card required.`
                 )}
               </CardDescription>
-              {data.polarConfigured ? (
-                <CardAction>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground"
-                    disabled={syncBilling.isPending}
-                    onClick={handleRefresh}
-                  >
-                    <RefreshCwIcon
-                      data-icon="inline-start"
-                      className={
-                        syncBilling.isPending ? 'animate-spin' : undefined
-                      }
-                    />
-                    Refresh status
-                  </Button>
-                </CardAction>
-              ) : null}
             </CardHeader>
             {isPro ? (
               <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/40 pb-(--card-spacing)">

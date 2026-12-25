@@ -347,11 +347,13 @@ export async function createMyPortalSession(input: {
     .where(eq(billingAccountTable.userId, input.userId))
     .limit(1);
 
+  const portalReturnUrl = getBillingSettingsUrl({ portal: 'return' });
+
   try {
     const session = await polar.customerSessions.create(
       billing?.polarCustomerId
-        ? { customer_id: billing.polarCustomerId, return_url: getBillingSettingsUrl() }
-        : { external_customer_id: input.userId, return_url: getBillingSettingsUrl() },
+        ? { customer_id: billing.polarCustomerId, return_url: portalReturnUrl }
+        : { external_customer_id: input.userId, return_url: portalReturnUrl },
     );
 
     return { url: session.customer_portal_url };

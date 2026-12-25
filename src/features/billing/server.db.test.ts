@@ -225,7 +225,7 @@ it('creates checkouts with product order, blocks duplicate Pro checkouts, opens 
   expect(portal).toEqual({ url: 'https://sandbox.polar.sh/portal/ses_1' });
   expect(createSession).toHaveBeenLastCalledWith({
     customer_id: `cus_${alice.userId}`,
-    return_url: 'http://localhost:3000/settings/billing',
+    return_url: 'http://localhost:3000/settings/billing?portal=return',
   });
 
   const laterCancel = makeStateChangedEvent({
