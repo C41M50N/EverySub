@@ -244,7 +244,7 @@ function BillingSettingsPage() {
                     {periodLine}
                   </>
                 ) : (
-                  `One collection, up to ${PLAN_LIMITS.free.maxSubscriptionsPerCollection} subscriptions, JSON and CSV export, and ${PLAN_LIMITS.free.smartImport.lifetimeSuccesses} starter smart imports. No card required.`
+                  `One collection, up to ${PLAN_LIMITS.free.maxSubscriptionsPerCollection} subscriptions per collection, JSON and CSV export, and ${PLAN_LIMITS.free.smartImport.lifetimeSuccesses} starter smart imports. No card required.`
                 )}
               </CardDescription>
               {data.polarConfigured ? (

@@ -11,7 +11,6 @@ import {
   syncMyBillingState,
   type PolarClient,
 } from '@/features/billing/server';
-import { MONTHLY_USAGE_WINDOW_MS } from '@/features/imports/usage';
 import { getSyncedUserPlan, getSyncedUserPlans } from '@/features/plans/server';
 import { db } from '@/lib/db';
 import { aiUsageTable } from '@/lib/db/ai-usage-schema';
@@ -241,8 +240,7 @@ it('creates checkouts with product order, blocks duplicate Pro checkouts, opens 
 it('counts per-user billing usage across Free lifetime and Pro 30-day smart import windows', async () => {
   const alice = await seedAccount();
   const bob = await seedAccount();
-  const now = new Date('2026-10-15T12:00:00Z');
-  const dayMs = 24 * 60 * 60 * 1000;
+  const now = new Date('2026-10-31T12:00:00.000Z');
   const meta = { modelId: 'gpt-6-sol', fileCount: 1, pageCount: 1 };
 
   const [aliceWork] = await db
@@ -306,56 +304,56 @@ it('counts per-user billing usage across Free lifetime and Pro 30-day smart impo
       userId: alice.userId,
       feature: 'smart_import',
       status: 'succeeded',
-      createdAt: new Date(now.getTime() - 45 * dayMs),
+      createdAt: new Date('2026-09-16T12:00:00.000Z'),
       metadata: meta,
     },
     {
       userId: alice.userId,
       feature: 'smart_import',
       status: 'succeeded',
-      createdAt: new Date(now.getTime() - MONTHLY_USAGE_WINDOW_MS),
+      createdAt: new Date('2026-10-01T12:00:00.000Z'),
       metadata: meta,
     },
     {
       userId: alice.userId,
       feature: 'smart_import',
       status: 'succeeded',
-      createdAt: new Date(now.getTime() - 10 * dayMs),
+      createdAt: new Date('2026-10-01T12:00:01.000Z'),
       metadata: meta,
     },
     {
       userId: alice.userId,
       feature: 'smart_import',
       status: 'succeeded',
-      createdAt: new Date(now.getTime() - dayMs),
+      createdAt: new Date('2026-10-30T12:00:00.000Z'),
       metadata: meta,
     },
     {
       userId: alice.userId,
       feature: 'smart_import',
       status: 'failed',
-      createdAt: new Date(now.getTime() - 2 * dayMs),
+      createdAt: new Date('2026-10-29T12:00:00.000Z'),
       metadata: meta,
     },
     {
       userId: alice.userId,
       feature: 'smart_import',
       status: 'started',
-      createdAt: new Date(now.getTime() - 60_000),
+      createdAt: new Date('2026-10-31T11:59:00.000Z'),
       metadata: meta,
     },
     {
       userId: alice.userId,
       feature: 'smart_import',
       status: 'cancelled',
-      createdAt: new Date(now.getTime() - dayMs),
+      createdAt: new Date('2026-10-30T12:00:00.000Z'),
       metadata: meta,
     },
     {
       userId: bob.userId,
       feature: 'smart_import',
       status: 'succeeded',
-      createdAt: new Date(now.getTime() - dayMs),
+      createdAt: new Date('2026-10-30T12:00:00.000Z'),
       metadata: meta,
     },
   ]);

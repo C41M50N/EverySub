@@ -129,10 +129,12 @@ function CollectionRoutingStrip({
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-medium">Collection routing</h2>
         <p className="text-xs text-muted-foreground">
-          Each collection chooses what it sends where. {summary.totalRoutes}{' '}
-          {summary.totalRoutes === 1 ? 'route' : 'routes'} across{' '}
-          {summary.totalCollections}{' '}
-          {summary.totalCollections === 1 ? 'collection' : 'collections'}.
+          Each collection chooses what it sends where.{' '}
+          {summary.totalRoutes === 0
+            ? 'No routes configured yet.'
+            : summary.routedCollectionCount === summary.totalCollections
+              ? `${summary.totalRoutes} ${summary.totalRoutes === 1 ? 'route' : 'routes'} across ${summary.totalCollections} ${summary.totalCollections === 1 ? 'collection' : 'collections'}.`
+              : `${summary.totalRoutes} ${summary.totalRoutes === 1 ? 'route' : 'routes'} across ${summary.routedCollectionCount} of ${summary.totalCollections} collections.`}
         </p>
       </div>
       {target ? (

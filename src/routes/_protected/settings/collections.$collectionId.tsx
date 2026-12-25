@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { ChevronDownIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -52,10 +52,12 @@ export const Route = createFileRoute(
   '/_protected/settings/collections/$collectionId',
 )({
   validateSearch: validateCollectionSettingsSearch,
+  remountDeps: ({ params }) => params.collectionId,
   loader: async ({ context, params }) => {
-    const collections = await context.queryClient.ensureQueryData(
-      collectionsQueryOptions(),
-    );
+    const collections = await context.queryClient.fetchQuery({
+      ...collectionsQueryOptions(),
+      staleTime: 0,
+    });
     const collection = collections.find(
       (candidate) => candidate.id === params.collectionId,
     );
@@ -97,14 +99,39 @@ export const Route = createFileRoute(
 function CollectionSettingsPage() {
   const { collectionId } = Route.useParams();
   const { setup } = Route.useSearch();
+  const navigate = useNavigate();
   const guided = setup === 'reminders';
   const { data } = useSuspenseQuery(
     collectionNotificationsQueryOptions(collectionId),
   );
   const { data: collections } = useSuspenseQuery(collectionsQueryOptions());
-  const collection =
-    collections.find((candidate) => candidate.id === collectionId) ??
-    data.collection;
+  const activeCollection = collections.find(
+    (candidate) => candidate.id === collectionId,
+  );
+
+  useEffect(() => {
+    if (activeCollection) {
+      return;
+    }
+
+    const [first] = collections;
+
+    if (first) {
+      void navigate({
+        to: '/settings/collections/$collectionId',
+        params: { collectionId: first.id },
+        replace: true,
+      });
+    } else {
+      void navigate({ to: '/settings/general', replace: true });
+    }
+  }, [activeCollection, collections, navigate]);
+
+  if (!activeCollection) {
+    return null;
+  }
+
+  const collection = activeCollection;
   const canDelete = collections.length > 1;
   const accountSettingsSearch = guided ? { remindersFor: collectionId } : {};
 

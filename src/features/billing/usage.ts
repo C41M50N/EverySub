@@ -32,7 +32,7 @@ export function buildBillingUsageMeters(limits: PlanLimits, usage: BillingUsage)
   if (limits.tier === 'free') {
     return [
       createMeter('collections', 'Collections', usage.collections, limits.maxCollections),
-      createMeter('subscriptions', 'Subscriptions', usage.subscriptions, limits.maxSubscriptionsPerCollection),
+      createMeter('subscriptions', 'Subscriptions', usage.subscriptions, limits.maxSubscriptions),
       createMeter(
         'smartImports',
         'Smart imports (one-time)',

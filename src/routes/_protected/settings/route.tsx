@@ -13,9 +13,9 @@ import {
   SheetContent,
   SheetDescription,
   SheetTitle,
+  SheetTrigger,
 } from '@/components/ui/sheet';
 import { collectionsQueryOptions } from '@/features/collections/queries';
-import { notificationDestinationsQueryOptions } from '@/features/notifications/queries';
 import { planQueryOptions } from '@/features/plans/queries';
 import {
   SettingsBackLink,
@@ -27,6 +27,8 @@ import {
   isEditableElement,
   shouldHandleSettingsEscape,
 } from '@/features/settings/navigation';
+
+const DESKTOP_MEDIA_QUERY = '(min-width: 768px)';
 
 export const Route = createFileRoute('/_protected/settings')({
   beforeLoad: ({ location }) => {
@@ -41,9 +43,6 @@ export const Route = createFileRoute('/_protected/settings')({
     Promise.all([
       context.queryClient.ensureQueryData(collectionsQueryOptions()),
       context.queryClient.ensureQueryData(planQueryOptions()),
-      context.queryClient.ensureQueryData(
-        notificationDestinationsQueryOptions(),
-      ),
     ]),
   component: SettingsLayout,
 });
@@ -52,6 +51,19 @@ function SettingsLayout() {
   const navigate = useNavigate();
   const backTarget = useSettingsBackTarget();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
+
+    function handleMediaChange(event: MediaQueryListEvent) {
+      if (event.matches) {
+        setMobileNavOpen(false);
+      }
+    }
+
+    mediaQuery.addEventListener('change', handleMediaChange);
+    return () => mediaQuery.removeEventListener('change', handleMediaChange);
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -93,33 +105,35 @@ function SettingsLayout() {
         <SettingsRail backTarget={backTarget} />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:hidden">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Open settings menu"
-            onClick={() => setMobileNavOpen(true)}
-          >
-            <MenuIcon />
-          </Button>
-          <span className="text-sm font-medium">Settings</span>
-          <SettingsBackLink
-            backTarget={backTarget}
-            className="ml-auto max-w-[60%] text-muted-foreground"
-          />
-        </header>
-
-        <main className="flex-1 overflow-y-auto bg-background">
-          <Outlet />
-        </main>
-      </div>
-
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:hidden">
+            <SheetTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Open settings menu"
+                />
+              }
+            >
+              <MenuIcon />
+            </SheetTrigger>
+            <span className="text-sm font-medium">Settings</span>
+            <SettingsBackLink
+              backTarget={backTarget}
+              className="ml-auto max-w-[60%] text-muted-foreground"
+            />
+          </header>
+
+          <main className="flex-1 overflow-y-auto bg-background">
+            <Outlet />
+          </main>
+        </div>
+
         <SheetContent
           side="left"
-          className="w-72 gap-0 border-sidebar-border p-0 md:hidden"
-          showCloseButton={false}
+          className="w-72 gap-0 border-sidebar-border p-0"
         >
           <SheetTitle className="sr-only">Settings</SheetTitle>
           <SheetDescription className="sr-only">

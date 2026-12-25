@@ -31,12 +31,14 @@ function useNotificationsMutation<Variables, Result>(
     invalidateSubscriptions?: boolean;
     invalidateBilling?: boolean;
     onSuccess?: (variables: Variables) => void;
+    scopeId?: string;
   } = {},
 ) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn,
+    scope: options.scopeId ? { id: options.scopeId } : undefined,
     onSuccess: (_result, variables) => {
       options.onSuccess?.(variables);
 
@@ -52,8 +54,9 @@ function useNotificationsMutation<Variables, Result>(
 }
 
 export function useSaveNotificationSchedule() {
-  return useNotificationsMutation((input: z.infer<typeof saveNotificationScheduleInputSchema>) =>
-    saveNotificationSchedule({ data: input }),
+  return useNotificationsMutation(
+    (input: z.infer<typeof saveNotificationScheduleInputSchema>) => saveNotificationSchedule({ data: input }),
+    { scopeId: 'notification-schedule' },
   );
 }
 

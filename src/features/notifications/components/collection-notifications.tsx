@@ -249,7 +249,8 @@ export function RoutesCard({
                             <span className="font-medium">
                               {destination.name}
                             </span>
-                            {isAttentionHealth(destination.health) ? (
+                            {destination.health === 'paused' ||
+                            isAttentionHealth(destination.health) ? (
                               <DestinationHealthBadge
                                 health={destination.health}
                               />

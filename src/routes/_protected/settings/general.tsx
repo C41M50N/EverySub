@@ -1,3 +1,5 @@
+import { Radio as RadioPrimitive } from '@base-ui/react/radio';
+import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
 import {
   createFileRoute,
   useHydrated,
@@ -147,36 +149,32 @@ function ThemeToggleGroup() {
   const { theme, setTheme } = useTheme();
   const hydrated = useHydrated();
   // The stored theme is only known after hydration.
-  const activeTheme = hydrated ? (theme ?? 'system') : null;
+  const activeTheme = hydrated ? (theme ?? 'system') : undefined;
 
   return (
-    <div
-      role="radiogroup"
+    <RadioGroupPrimitive
+      value={activeTheme}
+      onValueChange={(value) => {
+        if (typeof value === 'string') {
+          setTheme(value);
+        }
+      }}
       aria-label="Theme"
       className="inline-flex shrink-0 items-center gap-0.5 self-start rounded-lg border bg-muted/60 p-0.5 sm:self-auto"
     >
-      {THEME_OPTIONS.map((option) => {
-        const selected = activeTheme === option.value;
-
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => setTheme(option.value)}
-            className={cn(
-              'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
-              selected &&
-                'bg-background text-foreground shadow-xs ring-1 ring-border',
-            )}
-          >
-            <option.icon className="size-3.5" aria-hidden />
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
+      {THEME_OPTIONS.map((option) => (
+        <RadioPrimitive.Root
+          key={option.value}
+          value={option.value}
+          className={cn(
+            'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs data-checked:ring-1 data-checked:ring-border',
+          )}
+        >
+          <option.icon className="size-3.5" aria-hidden />
+          {option.label}
+        </RadioPrimitive.Root>
+      ))}
+    </RadioGroupPrimitive>
   );
 }
 

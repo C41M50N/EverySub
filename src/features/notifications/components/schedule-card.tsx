@@ -71,7 +71,7 @@ export function ScheduleCard({
   notificationsEnabled?: boolean;
 }) {
   return schedule === null ? (
-    <FirstRunScheduleCard />
+    <FirstRunScheduleCard notificationsEnabled={notificationsEnabled} />
   ) : (
     <ConfiguredScheduleCard
       schedule={schedule}
@@ -148,7 +148,11 @@ function ScheduleFields({
   );
 }
 
-function FirstRunScheduleCard() {
+function FirstRunScheduleCard({
+  notificationsEnabled,
+}: {
+  notificationsEnabled: boolean;
+}) {
   const saveSchedule = useSaveNotificationSchedule();
   // Protected routes render client-only (ssr: 'data-only'), so getBrowserTimeZone() is safe on initial render.
   const [timeZone, setTimeZone] = useState(
@@ -172,7 +176,10 @@ function FirstRunScheduleCard() {
 
     setError(null);
     saveSchedule.mutate(parsed.data, {
-      onSuccess: () => toast.success('Notifications set up'),
+      onSuccess: () =>
+        toast.success(
+          notificationsEnabled ? 'Notifications set up' : 'Time zone saved',
+        ),
       onError: (mutationError) => setError(mutationError.message),
     });
   }
@@ -181,10 +188,15 @@ function FirstRunScheduleCard() {
     <Card size="sm" className="gap-0 pb-0">
       <form onSubmit={handleSubmit} className="contents">
         <CardHeader>
-          <CardTitle>Set up notifications</CardTitle>
+          <CardTitle>
+            {notificationsEnabled
+              ? 'Set up notifications'
+              : 'Set up your time zone'}
+          </CardTitle>
           <CardDescription>
-            Choose your time zone to start scheduling notifications. Every
-            notification sends at 9:00 AM local time.
+            {notificationsEnabled
+              ? 'Choose your time zone to start scheduling notifications. Every notification sends at 9:00 AM local time.'
+              : 'Choose your time zone so invoices are recorded on the right day. Reminder scheduling activates when you upgrade to Pro.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="py-(--card-spacing)">
@@ -197,16 +209,25 @@ function FirstRunScheduleCard() {
             }}
             onLeadDaysChange={setLeadDays}
             disabled={saveSchedule.isPending}
+            leadDaysDisabled={!notificationsEnabled}
             error={error}
             suggestTimeZone
           />
         </CardContent>
         <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/40 pb-(--card-spacing)">
           <p className="text-sm text-muted-foreground">
-            Monthly overviews send at 9:00 AM on the 1st.
+            {notificationsEnabled
+              ? 'Monthly overviews send at 9:00 AM on the 1st.'
+              : 'Your time zone sets when each renewal date rolls over.'}
           </p>
           <Button type="submit" disabled={saveSchedule.isPending}>
-            {saveSchedule.isPending ? 'Turning on…' : 'Turn on scheduling'}
+            {saveSchedule.isPending
+              ? notificationsEnabled
+                ? 'Turning on…'
+                : 'Saving…'
+              : notificationsEnabled
+                ? 'Turn on scheduling'
+                : 'Save time zone'}
           </Button>
         </CardFooter>
       </form>
@@ -222,11 +243,13 @@ function ConfiguredScheduleCard({
   notificationsEnabled: boolean;
 }) {
   const saveSchedule = useSaveNotificationSchedule();
-  const [timeZone, setTimeZone] = useState(schedule.timeZone);
-  const [leadDays, setLeadDays] = useState(schedule.reminderLeadDays);
+  const [draft, setDraft] = useState<Schedule | null>(null);
   const [status, setStatus] = useState<SaveStatus>({ state: 'idle' });
-  // Each save gets an id so only the latest one updates the status.
+  // Each edit gets an id so stale callbacks and outdated Undo toasts cannot overwrite newer edits.
   const saveIdRef = useRef(0);
+  const undoToastIdRef = useRef<string | number | null>(null);
+
+  const displayed = draft ?? schedule;
 
   useEffect(() => {
     if (status.state !== 'saved') {
@@ -241,8 +264,12 @@ function ConfiguredScheduleCard({
   }, [status]);
 
   function save(next: Schedule, previous: Schedule, { undoable = true } = {}) {
-    setTimeZone(next.timeZone);
-    setLeadDays(next.reminderLeadDays);
+    if (undoToastIdRef.current !== null) {
+      toast.dismiss(undoToastIdRef.current);
+      undoToastIdRef.current = null;
+    }
+
+    setDraft(next);
 
     const parsed = saveNotificationScheduleInputSchema.safeParse(next);
 
@@ -264,14 +291,21 @@ function ConfiguredScheduleCard({
           return;
         }
 
+        setDraft(null);
         setStatus({ state: 'saved' });
 
         if (undoable) {
-          toast.success('Schedule updated', {
+          undoToastIdRef.current = toast.success('Schedule updated', {
             description: 'Changes apply to upcoming reminders only.',
             action: {
               label: 'Undo',
-              onClick: () => save(previous, next, { undoable: false }),
+              onClick: () => {
+                if (saveId !== saveIdRef.current) {
+                  return;
+                }
+
+                save(previous, next, { undoable: false });
+              },
             },
           });
         }
@@ -290,8 +324,6 @@ function ConfiguredScheduleCard({
       },
     });
   }
-
-  const current: Schedule = { timeZone, reminderLeadDays: leadDays };
 
   return (
     <Card size="sm" className="gap-0 pb-0">
@@ -329,16 +361,16 @@ function ConfiguredScheduleCard({
       </CardHeader>
       <CardContent className="py-(--card-spacing)">
         <ScheduleFields
-          timeZone={timeZone}
-          leadDays={leadDays}
+          timeZone={displayed.timeZone}
+          leadDays={displayed.reminderLeadDays}
           onTimeZoneChange={(next) => {
-            if (next !== timeZone) {
-              save({ ...current, timeZone: next }, current);
+            if (next !== displayed.timeZone) {
+              save({ ...displayed, timeZone: next }, displayed);
             }
           }}
           onLeadDaysChange={(next) => {
-            if (next !== leadDays) {
-              save({ ...current, reminderLeadDays: next }, current);
+            if (next !== displayed.reminderLeadDays) {
+              save({ ...displayed, reminderLeadDays: next }, displayed);
             }
           }}
           disabled={false}
