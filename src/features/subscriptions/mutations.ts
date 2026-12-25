@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 
+import { billingQueryKey } from '@/features/billing/queries';
 import { categoriesListQueryKey, categoriesQueryOptions } from '@/features/categories/queries';
 import { notificationsQueryKey } from '@/features/notifications/queries';
 import { onboardingQueryKey } from '@/features/onboarding/queries';
@@ -30,10 +31,14 @@ export type UpdateSubscriptionInput = z.infer<typeof updateSubscriptionInputSche
 export type ImportSubscriptionsInput = z.infer<typeof importSubscriptionsInputSchema>;
 
 // Subscription changes also change the notification inclusion lists.
-function invalidateSubscriptionViews(queryClient: ReturnType<typeof useQueryClient>) {
+function invalidateSubscriptionViews(
+  queryClient: ReturnType<typeof useQueryClient>,
+  options: { invalidateBilling?: boolean } = {},
+) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: subscriptionsListQueryKey }),
     queryClient.invalidateQueries({ queryKey: notificationsQueryKey }),
+    options.invalidateBilling ? queryClient.invalidateQueries({ queryKey: billingQueryKey }) : undefined,
   ]);
 }
 
@@ -51,7 +56,7 @@ export function useCreateSubscription() {
     mutationFn: (input: CreateSubscriptionInput) => createSubscription({ data: input }),
     onSuccess: async () => {
       track('subscription_created');
-      await invalidateSubscriptionViews(queryClient);
+      await invalidateSubscriptionViews(queryClient, { invalidateBilling: true });
       refreshOnboarding(queryClient);
     },
   });
@@ -71,7 +76,7 @@ export function useDeleteSubscriptions() {
 
   return useMutation({
     mutationFn: (subscriptionIds: string[]) => deleteSubscriptions({ data: { subscriptionIds } }),
-    onSuccess: () => invalidateSubscriptionViews(queryClient),
+    onSuccess: () => invalidateSubscriptionViews(queryClient, { invalidateBilling: true }),
   });
 }
 
@@ -132,7 +137,7 @@ export function useImportSubscriptions() {
     mutationFn: (input: ImportSubscriptionsInput) => importSubscriptions({ data: input }),
     onSuccess: async (_result, input) => {
       await Promise.all([
-        invalidateSubscriptionViews(queryClient),
+        invalidateSubscriptionViews(queryClient, { invalidateBilling: true }),
         queryClient.invalidateQueries({ queryKey: categoriesQueryOptions(input.collectionId).queryKey }),
       ]);
       refreshOnboarding(queryClient);
@@ -143,7 +148,7 @@ export function useImportSubscriptions() {
 // Seeding can create categories, so invalidate categories too.
 function invalidateSeededData(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
-    invalidateSubscriptionViews(queryClient),
+    invalidateSubscriptionViews(queryClient, { invalidateBilling: true }),
     queryClient.invalidateQueries({ queryKey: categoriesListQueryKey }),
   ]);
 }

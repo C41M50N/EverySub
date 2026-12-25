@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 
+import { billingQueryKey } from '@/features/billing/queries';
 import {
   createEmailDestination,
   createWebhookDestination,
@@ -26,12 +27,18 @@ import { track } from '@/lib/analytics';
 
 function useNotificationsMutation<Variables, Result>(
   mutationFn: (variables: Variables) => Promise<Result>,
-  options: { invalidateSubscriptions?: boolean; onSuccess?: (variables: Variables) => void } = {},
+  options: {
+    invalidateSubscriptions?: boolean;
+    invalidateBilling?: boolean;
+    onSuccess?: (variables: Variables) => void;
+    scopeId?: string;
+  } = {},
 ) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn,
+    scope: options.scopeId ? { id: options.scopeId } : undefined,
     onSuccess: (_result, variables) => {
       options.onSuccess?.(variables);
 
@@ -40,21 +47,26 @@ function useNotificationsMutation<Variables, Result>(
         options.invalidateSubscriptions
           ? queryClient.invalidateQueries({ queryKey: subscriptionsListQueryKey })
           : undefined,
+        options.invalidateBilling ? queryClient.invalidateQueries({ queryKey: billingQueryKey }) : undefined,
       ]);
     },
   });
 }
 
 export function useSaveNotificationSchedule() {
-  return useNotificationsMutation((input: z.infer<typeof saveNotificationScheduleInputSchema>) =>
-    saveNotificationSchedule({ data: input }),
+  return useNotificationsMutation(
+    (input: z.infer<typeof saveNotificationScheduleInputSchema>) => saveNotificationSchedule({ data: input }),
+    { scopeId: 'notification-schedule' },
   );
 }
 
 export function useCreateWebhookDestination() {
   return useNotificationsMutation(
     (input: z.infer<typeof createWebhookDestinationInputSchema>) => createWebhookDestination({ data: input }),
-    { onSuccess: (input) => track('notification_destination_created', { kind: input.type }) },
+    {
+      invalidateBilling: true,
+      onSuccess: (input) => track('notification_destination_created', { kind: input.type }),
+    },
   );
 }
 
@@ -81,7 +93,9 @@ export function useRotateSigningSecret() {
 }
 
 export function useDeleteDestination() {
-  return useNotificationsMutation((destinationId: string) => deleteDestination({ data: { destinationId } }));
+  return useNotificationsMutation((destinationId: string) => deleteDestination({ data: { destinationId } }), {
+    invalidateBilling: true,
+  });
 }
 
 export function useSendTestNotification() {

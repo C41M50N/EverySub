@@ -47,7 +47,6 @@ import {
   DestinationTypeIcon,
   EMAIL_STATUS_LABELS,
   formatTimestamp,
-  NOTIFICATION_KIND_LABELS,
 } from '@/features/notifications/components/destination-display';
 import { DestinationFormDialog } from '@/features/notifications/components/destination-form-dialog';
 import { EmailDestinationDialog } from '@/features/notifications/components/email-destination-dialog';
@@ -64,6 +63,11 @@ import type {
   DestinationRecord,
   NotificationSettingsData,
 } from '@/features/notifications/queries';
+import {
+  formatUsedByCollections,
+  isAttentionHealth,
+  sortDestinationsByAttention,
+} from '@/features/notifications/summary';
 import type { NotificationKind } from '@/lib/db/notification-schema';
 import { cn } from '@/lib/utils';
 
@@ -109,12 +113,12 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
   }
 
   return (
-    <Card className="gap-0 pb-0">
+    <Card size="sm" className="gap-0 pb-0">
       <CardHeader className="border-b pb-(--card-spacing)">
         <CardTitle>Destinations</CardTitle>
         <CardDescription>
-          Where notifications can go. Adding a destination doesn’t send
-          anything; each collection chooses what to send where in its settings.
+          Where notifications can go. Each collection chooses what to send
+          where.
         </CardDescription>
         <CardAction>
           <DropdownMenu>
@@ -191,16 +195,18 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
           </Empty>
         ) : (
           <ul className="divide-y">
-            {data.destinations.map((destination) => (
-              <DestinationRow
-                key={destination.id}
-                destination={destination}
-                notificationsEnabled={notificationsEnabled}
-                onEdit={() => setEditTarget(destination)}
-                onDelete={() => setDeleteTarget(destination)}
-                onRotate={() => handleRotate(destination)}
-              />
-            ))}
+            {sortDestinationsByAttention(data.destinations).map(
+              (destination) => (
+                <DestinationRow
+                  key={destination.id}
+                  destination={destination}
+                  notificationsEnabled={notificationsEnabled}
+                  onEdit={() => setEditTarget(destination)}
+                  onDelete={() => setDeleteTarget(destination)}
+                  onRotate={() => handleRotate(destination)}
+                />
+              ),
+            )}
           </ul>
         )}
       </CardContent>
@@ -249,27 +255,6 @@ export function DestinationsCard({ data }: { data: NotificationSettingsData }) {
   );
 }
 
-function describeRoutes(destination: DestinationRecord): string | null {
-  const kindsByCollection = new Map<string, NotificationKind[]>();
-
-  for (const route of destination.routes) {
-    const kinds = kindsByCollection.get(route.collectionName) ?? [];
-    kinds.push(route.kind);
-    kindsByCollection.set(route.collectionName, kinds);
-  }
-
-  if (kindsByCollection.size === 0) {
-    return null;
-  }
-
-  return [...kindsByCollection]
-    .map(
-      ([collection, kinds]) =>
-        `${collection} (${kinds.map((kind) => NOTIFICATION_KIND_LABELS[kind].toLowerCase()).join(', ')})`,
-    )
-    .join(' · ');
-}
-
 type DestinationRowProps = {
   destination: DestinationRecord;
   notificationsEnabled: boolean;
@@ -291,10 +276,20 @@ function DestinationRow({
     ok: boolean;
     message: string;
   } | null>(null);
-  const routes = describeRoutes(destination);
-  const isProblem =
-    destination.health === 'failing' ||
-    destination.health === 'needs_attention';
+  const usedBy = formatUsedByCollections(destination.routes, {
+    maxVisible: 2,
+    includeKinds: true,
+  });
+  const isProblem = isAttentionHealth(destination.health);
+  const lastActivity = destination.lastSuccessAt
+    ? `Last ${destination.type === 'email' ? 'accepted' : 'delivered'} ${formatTimestamp(destination.lastSuccessAt)}`
+    : destination.lastFailureAt
+      ? 'Nothing delivered yet'
+      : null;
+  const usedByLabel = usedBy
+    ? `Used by ${usedBy}${notificationsEnabled ? '' : ' (paused)'}`
+    : 'Not used by any collection yet';
+  const showHealthMessage = isProblem || destination.health === 'paused';
 
   function handleTest(kind: NotificationKind) {
     setTestResult(null);
@@ -324,45 +319,50 @@ function DestinationRow({
   }
 
   return (
-    <li className="flex flex-col gap-4 px-(--card-spacing) py-4 sm:flex-row sm:items-start">
-      <DestinationTypeIcon type={destination.type} />
-      <div className="min-w-0 flex-1 space-y-1">
+    <li className="flex flex-col gap-3 px-(--card-spacing) py-4 sm:flex-row sm:items-start">
+      <DestinationTypeIcon
+        type={destination.type}
+        className={cn(
+          'size-8',
+          isProblem && 'bg-destructive/10 text-destructive ring-destructive/20',
+        )}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-medium">{destination.name}</h3>
           <DestinationHealthBadge health={destination.health} />
         </div>
-        <p className="text-sm break-all text-muted-foreground">
+        <p className="text-xs break-all text-muted-foreground">
           {DESTINATION_TYPE_LABELS[destination.type]} · {destination.target}
         </p>
-        <p
-          className={cn(
-            'text-sm',
-            isProblem ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
-          {destination.healthMessage}
-        </p>
-        {destination.lastSuccessAt || destination.lastFailureAt ? (
-          <p className="text-xs text-muted-foreground">
-            {destination.lastSuccessAt
-              ? `Last ${destination.type === 'email' ? 'accepted' : 'delivered'} ${formatTimestamp(destination.lastSuccessAt)}`
-              : 'Nothing delivered yet'}
-            {destination.lastFailureAt
-              ? ` · Last failure ${formatTimestamp(destination.lastFailureAt)}`
-              : ''}
+        {showHealthMessage && destination.healthMessage ? (
+          <p
+            className={cn(
+              'text-xs',
+              isProblem ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {destination.healthMessage}
           </p>
         ) : null}
+        <p
+          className={cn(
+            'text-xs text-muted-foreground',
+            !notificationsEnabled && 'opacity-70',
+          )}
+        >
+          {lastActivity ? `${lastActivity} · ` : ''}
+          {usedByLabel}
+          {destination.lastFailureAt
+            ? ` · Last failure ${formatTimestamp(destination.lastFailureAt)}`
+            : ''}
+        </p>
         {destination.latestEmail ? (
           <p className="text-xs text-muted-foreground">
             Latest email: {EMAIL_STATUS_LABELS[destination.latestEmail.status]}{' '}
             ({formatTimestamp(destination.latestEmail.at)})
           </p>
         ) : null}
-        <p className="text-xs text-muted-foreground">
-          {routes
-            ? `Used by ${routes}`
-            : 'Not used by any collection. Turn it on in a collection’s settings.'}
-        </p>
         {destination.previousSecretExpiresAt ? (
           <p className="text-xs text-muted-foreground">
             Earlier signing secrets also sign requests until{' '}
@@ -372,7 +372,7 @@ function DestinationRow({
         <p
           role="status"
           className={cn(
-            'text-sm',
+            'mt-1 text-xs empty:sr-only',
             testResult?.ok === false ? 'text-destructive' : 'text-foreground',
           )}
         >
@@ -383,7 +383,7 @@ function DestinationRow({
               : ''}
         </p>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
         {destination.paused ? (
           <Button
             size="sm"

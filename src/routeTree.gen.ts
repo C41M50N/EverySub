@@ -17,6 +17,7 @@ import { Route as ProtectedSettingsRouteRouteImport } from './routes/_protected/
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ProtectedCCollectionIdRouteRouteImport } from './routes/_protected/c.$collectionId/route'
 import { Route as ProtectedSettingsBillingRouteImport } from './routes/_protected/settings/billing'
+import { Route as ProtectedSettingsGeneralRouteImport } from './routes/_protected/settings/general'
 import { Route as ProtectedSettingsNotificationsRouteImport } from './routes/_protected/settings/notifications'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiSubscriptionsExportRouteImport } from './routes/api/subscriptions/export'
@@ -24,8 +25,8 @@ import { Route as ApiWebhooksPolarRouteImport } from './routes/api/webhooks/pola
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ProtectedCCollectionIdDashboardRouteImport } from './routes/_protected/c.$collectionId/dashboard'
 import { Route as ProtectedCCollectionIdInvoicesRouteImport } from './routes/_protected/c.$collectionId/invoices'
-import { Route as ProtectedCCollectionIdSettingsRouteImport } from './routes/_protected/c.$collectionId/settings'
 import { Route as ProtectedCCollectionIdSubscriptionsRouteImport } from './routes/_protected/c.$collectionId/subscriptions'
+import { Route as ProtectedSettingsCollectionsCollectionIdRouteImport } from './routes/_protected/settings/collections.$collectionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -68,6 +69,12 @@ const ProtectedSettingsBillingRoute =
     path: '/billing',
     getParentRoute: () => ProtectedSettingsRouteRoute,
   } as any)
+const ProtectedSettingsGeneralRoute =
+  ProtectedSettingsGeneralRouteImport.update({
+    id: '/general',
+    path: '/general',
+    getParentRoute: () => ProtectedSettingsRouteRoute,
+  } as any)
 const ProtectedSettingsNotificationsRoute =
   ProtectedSettingsNotificationsRouteImport.update({
     id: '/notifications',
@@ -106,17 +113,17 @@ const ProtectedCCollectionIdInvoicesRoute =
     path: '/invoices',
     getParentRoute: () => ProtectedCCollectionIdRouteRoute,
   } as any)
-const ProtectedCCollectionIdSettingsRoute =
-  ProtectedCCollectionIdSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => ProtectedCCollectionIdRouteRoute,
-  } as any)
 const ProtectedCCollectionIdSubscriptionsRoute =
   ProtectedCCollectionIdSubscriptionsRouteImport.update({
     id: '/subscriptions',
     path: '/subscriptions',
     getParentRoute: () => ProtectedCCollectionIdRouteRoute,
+  } as any)
+const ProtectedSettingsCollectionsCollectionIdRoute =
+  ProtectedSettingsCollectionsCollectionIdRouteImport.update({
+    id: '/collections/$collectionId',
+    path: '/collections/$collectionId',
+    getParentRoute: () => ProtectedSettingsRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -127,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
   '/settings/billing': typeof ProtectedSettingsBillingRoute
+  '/settings/general': typeof ProtectedSettingsGeneralRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
@@ -134,8 +142,8 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/c/$collectionId/dashboard': typeof ProtectedCCollectionIdDashboardRoute
   '/c/$collectionId/invoices': typeof ProtectedCCollectionIdInvoicesRoute
-  '/c/$collectionId/settings': typeof ProtectedCCollectionIdSettingsRoute
   '/c/$collectionId/subscriptions': typeof ProtectedCCollectionIdSubscriptionsRoute
+  '/settings/collections/$collectionId': typeof ProtectedSettingsCollectionsCollectionIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -145,6 +153,7 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
   '/settings/billing': typeof ProtectedSettingsBillingRoute
+  '/settings/general': typeof ProtectedSettingsGeneralRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
@@ -152,8 +161,8 @@ export interface FileRoutesByTo {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/c/$collectionId/dashboard': typeof ProtectedCCollectionIdDashboardRoute
   '/c/$collectionId/invoices': typeof ProtectedCCollectionIdInvoicesRoute
-  '/c/$collectionId/settings': typeof ProtectedCCollectionIdSettingsRoute
   '/c/$collectionId/subscriptions': typeof ProtectedCCollectionIdSubscriptionsRoute
+  '/settings/collections/$collectionId': typeof ProtectedSettingsCollectionsCollectionIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -165,6 +174,7 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/_protected/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
   '/_protected/settings/billing': typeof ProtectedSettingsBillingRoute
+  '/_protected/settings/general': typeof ProtectedSettingsGeneralRoute
   '/_protected/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
@@ -172,8 +182,8 @@ export interface FileRoutesById {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/_protected/c/$collectionId/dashboard': typeof ProtectedCCollectionIdDashboardRoute
   '/_protected/c/$collectionId/invoices': typeof ProtectedCCollectionIdInvoicesRoute
-  '/_protected/c/$collectionId/settings': typeof ProtectedCCollectionIdSettingsRoute
   '/_protected/c/$collectionId/subscriptions': typeof ProtectedCCollectionIdSubscriptionsRoute
+  '/_protected/settings/collections/$collectionId': typeof ProtectedSettingsCollectionsCollectionIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/c/$collectionId'
     | '/settings/billing'
+    | '/settings/general'
     | '/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
@@ -192,8 +203,8 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/c/$collectionId/dashboard'
     | '/c/$collectionId/invoices'
-    | '/c/$collectionId/settings'
     | '/c/$collectionId/subscriptions'
+    | '/settings/collections/$collectionId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/c/$collectionId'
     | '/settings/billing'
+    | '/settings/general'
     | '/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
@@ -210,8 +222,8 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/c/$collectionId/dashboard'
     | '/c/$collectionId/invoices'
-    | '/c/$collectionId/settings'
     | '/c/$collectionId/subscriptions'
+    | '/settings/collections/$collectionId'
   id:
     | '__root__'
     | '/'
@@ -222,6 +234,7 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/_protected/c/$collectionId'
     | '/_protected/settings/billing'
+    | '/_protected/settings/general'
     | '/_protected/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
@@ -229,8 +242,8 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/_protected/c/$collectionId/dashboard'
     | '/_protected/c/$collectionId/invoices'
-    | '/_protected/c/$collectionId/settings'
     | '/_protected/c/$collectionId/subscriptions'
+    | '/_protected/settings/collections/$collectionId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -302,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedSettingsBillingRouteImport
       parentRoute: typeof ProtectedSettingsRouteRoute
     }
+    '/_protected/settings/general': {
+      id: '/_protected/settings/general'
+      path: '/general'
+      fullPath: '/settings/general'
+      preLoaderRoute: typeof ProtectedSettingsGeneralRouteImport
+      parentRoute: typeof ProtectedSettingsRouteRoute
+    }
     '/_protected/settings/notifications': {
       id: '/_protected/settings/notifications'
       path: '/notifications'
@@ -351,13 +371,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedCCollectionIdInvoicesRouteImport
       parentRoute: typeof ProtectedCCollectionIdRouteRoute
     }
-    '/_protected/c/$collectionId/settings': {
-      id: '/_protected/c/$collectionId/settings'
-      path: '/settings'
-      fullPath: '/c/$collectionId/settings'
-      preLoaderRoute: typeof ProtectedCCollectionIdSettingsRouteImport
-      parentRoute: typeof ProtectedCCollectionIdRouteRoute
-    }
     '/_protected/c/$collectionId/subscriptions': {
       id: '/_protected/c/$collectionId/subscriptions'
       path: '/subscriptions'
@@ -365,18 +378,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedCCollectionIdSubscriptionsRouteImport
       parentRoute: typeof ProtectedCCollectionIdRouteRoute
     }
+    '/_protected/settings/collections/$collectionId': {
+      id: '/_protected/settings/collections/$collectionId'
+      path: '/collections/$collectionId'
+      fullPath: '/settings/collections/$collectionId'
+      preLoaderRoute: typeof ProtectedSettingsCollectionsCollectionIdRouteImport
+      parentRoute: typeof ProtectedSettingsRouteRoute
+    }
   }
 }
 
 interface ProtectedSettingsRouteRouteChildren {
   ProtectedSettingsBillingRoute: typeof ProtectedSettingsBillingRoute
+  ProtectedSettingsGeneralRoute: typeof ProtectedSettingsGeneralRoute
   ProtectedSettingsNotificationsRoute: typeof ProtectedSettingsNotificationsRoute
+  ProtectedSettingsCollectionsCollectionIdRoute: typeof ProtectedSettingsCollectionsCollectionIdRoute
 }
 
 const ProtectedSettingsRouteRouteChildren: ProtectedSettingsRouteRouteChildren =
   {
     ProtectedSettingsBillingRoute: ProtectedSettingsBillingRoute,
+    ProtectedSettingsGeneralRoute: ProtectedSettingsGeneralRoute,
     ProtectedSettingsNotificationsRoute: ProtectedSettingsNotificationsRoute,
+    ProtectedSettingsCollectionsCollectionIdRoute:
+      ProtectedSettingsCollectionsCollectionIdRoute,
   }
 
 const ProtectedSettingsRouteRouteWithChildren =
@@ -387,7 +412,6 @@ const ProtectedSettingsRouteRouteWithChildren =
 interface ProtectedCCollectionIdRouteRouteChildren {
   ProtectedCCollectionIdDashboardRoute: typeof ProtectedCCollectionIdDashboardRoute
   ProtectedCCollectionIdInvoicesRoute: typeof ProtectedCCollectionIdInvoicesRoute
-  ProtectedCCollectionIdSettingsRoute: typeof ProtectedCCollectionIdSettingsRoute
   ProtectedCCollectionIdSubscriptionsRoute: typeof ProtectedCCollectionIdSubscriptionsRoute
 }
 
@@ -395,7 +419,6 @@ const ProtectedCCollectionIdRouteRouteChildren: ProtectedCCollectionIdRouteRoute
   {
     ProtectedCCollectionIdDashboardRoute: ProtectedCCollectionIdDashboardRoute,
     ProtectedCCollectionIdInvoicesRoute: ProtectedCCollectionIdInvoicesRoute,
-    ProtectedCCollectionIdSettingsRoute: ProtectedCCollectionIdSettingsRoute,
     ProtectedCCollectionIdSubscriptionsRoute:
       ProtectedCCollectionIdSubscriptionsRoute,
   }

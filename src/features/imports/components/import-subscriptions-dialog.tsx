@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { billingQueryKey } from '@/features/billing/queries';
 import { categoriesQueryOptions } from '@/features/categories/queries';
 import { smartImport } from '@/features/imports/api';
 import {
@@ -345,9 +346,14 @@ function ImportDialog({
 
         return;
       } finally {
-        void queryClient.invalidateQueries({
-          queryKey: smartImportStatusQueryKey,
-        });
+        void Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: smartImportStatusQueryKey,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: billingQueryKey,
+          }),
+        ]);
       }
 
       if (controller.signal.aborted) {
