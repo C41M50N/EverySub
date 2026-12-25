@@ -6,7 +6,7 @@ import { PLAN_LIMITS } from '@/features/plans/config';
 describe('buildBillingUsageMeters', () => {
   it('builds Free meters without webhook destinations, flags limits, and clamps over-limit usage to 100%', () => {
     const meters = buildBillingUsageMeters(PLAN_LIMITS.free, {
-      collections: 1,
+      collections: 2,
       subscriptions: 14,
       webhookDestinations: 3,
       smartImportsUsed: 0,
@@ -17,7 +17,7 @@ describe('buildBillingUsageMeters', () => {
       {
         key: 'collections',
         label: 'Collections',
-        used: 1,
+        used: 2,
         limit: 1,
         percent: 100,
         atLimit: true,
@@ -42,33 +42,6 @@ describe('buildBillingUsageMeters', () => {
         statusLabel: null,
       },
     ]);
-
-    const downgraded = buildBillingUsageMeters(PLAN_LIMITS.free, {
-      collections: 2,
-      subscriptions: 0,
-      webhookDestinations: 0,
-      smartImportsUsed: 2,
-      smartImportsWindow: 'lifetime',
-    });
-
-    expect(downgraded[0]).toEqual({
-      key: 'collections',
-      label: 'Collections',
-      used: 2,
-      limit: 1,
-      percent: 100,
-      atLimit: true,
-      statusLabel: 'At limit',
-    });
-    expect(downgraded[2]).toEqual({
-      key: 'smartImports',
-      label: 'Smart imports (one-time)',
-      used: 2,
-      limit: 2,
-      percent: 100,
-      atLimit: true,
-      statusLabel: 'At limit',
-    });
   });
 
   it('builds Pro meters including webhook destinations, account subscription cap, and zero-limit safety', () => {

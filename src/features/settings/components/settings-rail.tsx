@@ -51,7 +51,6 @@ import { cn } from '@/lib/utils';
 
 export type SettingsBackTarget = { id: string; name: string } | null;
 
-/** The collection Back and Esc return to, or null for the app's default. */
 export function useSettingsBackTarget(): SettingsBackTarget {
   const { data: collections } = useSuspenseQuery(collectionsQueryOptions());
   const params = useParams({ strict: false });

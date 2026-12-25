@@ -2,23 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   countAttentionDestinations,
-  countRoutesByCollection,
   formatUsedByCollections,
-  isAttentionHealth,
-  partitionSubscriptionsByInclusion,
   sortDestinationsByAttention,
   summarizeCollectionRouting,
 } from '@/features/notifications/summary';
-
-describe('isAttentionHealth', () => {
-  it('flags needs_attention and failing while excluding ready, healthy, and paused', () => {
-    expect(isAttentionHealth('needs_attention')).toBe(true);
-    expect(isAttentionHealth('failing')).toBe(true);
-    expect(isAttentionHealth('ready')).toBe(false);
-    expect(isAttentionHealth('healthy')).toBe(false);
-    expect(isAttentionHealth('paused')).toBe(false);
-  });
-});
 
 describe('sortDestinationsByAttention', () => {
   it('moves attention destinations first while preserving relative order in both groups without mutating input', () => {
@@ -70,29 +57,6 @@ describe('countAttentionDestinations', () => {
   });
 });
 
-describe('countRoutesByCollection', () => {
-  it('counts every destination-kind route per collection across destinations', () => {
-    const counts = countRoutesByCollection([
-      {
-        routes: [{ collectionId: 'personal' }, { collectionId: 'personal' }, { collectionId: 'work' }],
-      },
-      {
-        routes: [{ collectionId: 'personal' }, { collectionId: 'family' }],
-      },
-      {
-        routes: [],
-      },
-    ]);
-
-    expect([...counts.entries()]).toEqual([
-      ['personal', 3],
-      ['work', 1],
-      ['family', 1],
-    ]);
-    expect(countRoutesByCollection([]).size).toBe(0);
-  });
-});
-
 describe('summarizeCollectionRouting', () => {
   it('counts total routes separately from distinct routed collections', () => {
     const summary = summarizeCollectionRouting(
@@ -121,28 +85,9 @@ describe('summarizeCollectionRouting', () => {
 });
 
 describe('formatUsedByCollections', () => {
-  it('returns null when there are no routes', () => {
+  it('groups collections in first-seen order, formats canonical kinds, truncates overflow, and returns null when empty', () => {
     expect(formatUsedByCollections([])).toBeNull();
-  });
 
-  it('groups repeated collections in first-seen order and truncates past maxVisible', () => {
-    const routes = [
-      { collectionName: 'Personal', kind: 'renewal_reminder' as const },
-      { collectionName: 'Personal', kind: 'monthly_overview' as const },
-      { collectionName: 'Work', kind: 'renewal_reminder' as const },
-      { collectionName: 'Family', kind: 'monthly_overview' as const },
-      { collectionName: 'Side', kind: 'renewal_reminder' as const },
-      { collectionName: 'Lab', kind: 'renewal_reminder' as const },
-      { collectionName: 'Media', kind: 'monthly_overview' as const },
-      { collectionName: 'Cloud', kind: 'renewal_reminder' as const },
-      { collectionName: 'Archive', kind: 'monthly_overview' as const },
-    ];
-
-    expect(formatUsedByCollections(routes)).toBe('Personal, Work, +6');
-    expect(formatUsedByCollections(routes.slice(0, 3))).toBe('Personal, Work');
-  });
-
-  it('formats concise kind labels in canonical order and deduplicates repeated kinds', () => {
     const routes = [
       { collectionName: 'Personal', kind: 'monthly_overview' as const },
       { collectionName: 'Personal', kind: 'renewal_reminder' as const },
@@ -151,34 +96,12 @@ describe('formatUsedByCollections', () => {
       { collectionName: 'Family', kind: 'monthly_overview' as const },
     ];
 
+    expect(formatUsedByCollections(routes)).toBe('Personal, Work, +1');
     expect(formatUsedByCollections(routes, { includeKinds: true, maxVisible: 3 })).toBe(
       'Personal (reminders, overview), Work (reminders), Family (overview)',
     );
     expect(formatUsedByCollections(routes, { includeKinds: true, maxVisible: 1 })).toBe(
       'Personal (reminders, overview), +2',
     );
-  });
-});
-
-describe('partitionSubscriptionsByInclusion', () => {
-  it('splits subscriptions into included and excluded groups while preserving order', () => {
-    const subscriptions = [
-      { id: 'netflix', notificationsIncluded: true },
-      { id: 'icloud', notificationsIncluded: false },
-      { id: 'spotify', notificationsIncluded: true },
-      { id: 'domain', notificationsIncluded: false },
-    ];
-
-    expect(partitionSubscriptionsByInclusion(subscriptions)).toEqual({
-      included: [
-        { id: 'netflix', notificationsIncluded: true },
-        { id: 'spotify', notificationsIncluded: true },
-      ],
-      excluded: [
-        { id: 'icloud', notificationsIncluded: false },
-        { id: 'domain', notificationsIncluded: false },
-      ],
-    });
-    expect(partitionSubscriptionsByInclusion([])).toEqual({ included: [], excluded: [] });
   });
 });

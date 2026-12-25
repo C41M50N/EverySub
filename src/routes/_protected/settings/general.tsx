@@ -148,7 +148,6 @@ const THEME_OPTIONS = [
 function ThemeToggleGroup() {
   const { theme, setTheme } = useTheme();
   const hydrated = useHydrated();
-  // The stored theme is only known after hydration.
   const activeTheme = hydrated ? (theme ?? 'system') : undefined;
 
   return (

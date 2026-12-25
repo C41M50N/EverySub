@@ -169,7 +169,5 @@ export function setLastVisitedCollectionId(collectionId: string): void {
     }
 
     sessionStorage.setItem(LAST_VISITED_COLLECTION_STORAGE_KEY, collectionId);
-  } catch {
-    // Ignore storage errors in private browsing or restricted contexts.
-  }
+  } catch {}
 }

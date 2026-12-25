@@ -245,7 +245,6 @@ function ConfiguredScheduleCard({
   const saveSchedule = useSaveNotificationSchedule();
   const [draft, setDraft] = useState<Schedule | null>(null);
   const [status, setStatus] = useState<SaveStatus>({ state: 'idle' });
-  // Each edit gets an id so stale callbacks and outdated Undo toasts cannot overwrite newer edits.
   const saveIdRef = useRef(0);
   const undoToastIdRef = useRef<string | number | null>(null);
 

@@ -289,8 +289,6 @@ function DestinationRow({
   const usedByLabel = usedBy
     ? `Used by ${usedBy}${notificationsEnabled ? '' : ' (paused)'}`
     : 'Not used by any collection yet';
-  // Healthy rows repeat their status in the badge, so only problems and
-  // pauses keep the longer health message.
   const showHealthMessage = isProblem || destination.health === 'paused';
 
   function handleTest(kind: NotificationKind) {
