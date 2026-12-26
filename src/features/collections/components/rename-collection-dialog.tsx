@@ -28,7 +28,7 @@ export function RenameCollectionDialog({
 }: RenameCollectionDialogProps) {
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="w-84">
+      <DialogContent>
         <RenameCollectionForm {...props} />
       </DialogContent>
     </Dialog>

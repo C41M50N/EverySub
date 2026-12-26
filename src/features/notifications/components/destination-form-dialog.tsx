@@ -90,7 +90,7 @@ export function DestinationFormDialog({
 }: DestinationFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent>
         <DestinationForm {...props} />
       </DialogContent>
     </Dialog>

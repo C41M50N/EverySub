@@ -58,7 +58,7 @@ function SingleReactivateDialog({
 }: ReactivateSubscriptionDialogProps) {
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <SingleReactivateForm {...props} />
       </DialogContent>
     </Dialog>

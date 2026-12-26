@@ -41,7 +41,7 @@ function getSharedCategoryId(subscriptions: SubscriptionRecord[]) {
 export function SetCategoryDialog({ open, ...props }: SetCategoryDialogProps) {
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="w-96">
+      <DialogContent>
         <SetCategoryForm {...props} />
       </DialogContent>
     </Dialog>

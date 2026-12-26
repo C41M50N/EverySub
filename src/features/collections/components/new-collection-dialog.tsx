@@ -81,7 +81,7 @@ export function NewCollectionDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="w-84">
+      <DialogContent>
         <form onSubmit={handleSubmit} className="grid gap-6">
           <DialogHeader>
             <DialogTitle>New collection</DialogTitle>

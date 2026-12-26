@@ -28,7 +28,7 @@ export function EmailDestinationDialog({
 }: EmailDestinationDialogProps) {
   return (
     <Dialog open={open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent>
         <EmailDestinationForm {...props} />
       </DialogContent>
     </Dialog>

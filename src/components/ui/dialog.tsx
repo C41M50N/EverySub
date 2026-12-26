@@ -39,12 +39,23 @@ function DialogOverlay({
   );
 }
 
+/**
+ * The only widths a dialog may take. Below `sm` every size fills the viewport
+ * minus a 1rem gutter on each side. `AlertDialogContent` uses `default`.
+ */
+const dialogContentSizes = {
+  default: 'sm:max-w-lg',
+  wide: 'sm:max-w-5xl',
+} as const;
+
 function DialogContent({
   className,
   children,
+  size = 'default',
   showCloseButton = true,
   ...props
 }: DialogPrimitive.Popup.Props & {
+  size?: keyof typeof dialogContentSizes;
   showCloseButton?: boolean;
 }) {
   return (
@@ -53,7 +64,8 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          dialogContentSizes[size],
           className,
         )}
         {...props}
@@ -146,6 +158,7 @@ export {
   Dialog,
   DialogClose,
   DialogContent,
+  dialogContentSizes,
   DialogDescription,
   DialogFooter,
   DialogHeader,
