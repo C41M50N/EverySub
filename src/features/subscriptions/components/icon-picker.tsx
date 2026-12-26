@@ -43,10 +43,18 @@ export function IconPicker({
     staleTime: 60_000,
   });
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setQuery('');
+    }
+    setOpen(nextOpen);
+  }
+
   function handleSelect(domain: string) {
     onChange(domain.trim());
+    // Clear query after close completes; unmounting the focused option mid-exit
+    // triggers Base UI's focus restore and can steal focus from the next field.
     setOpen(false);
-    setQuery('');
   }
 
   const rawQuery = query.trim();
@@ -57,7 +65,15 @@ export function IconPicker({
     );
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(nextOpen) => {
+        if (!nextOpen) {
+          setQuery('');
+        }
+      }}
+    >
       <PopoverTrigger
         render={
           <Button
