@@ -47,6 +47,7 @@ import { SeedDataCard } from '@/features/subscriptions/components/seed-data-card
 import type { SubscriptionTransferFormat } from '@/features/subscriptions/export';
 import { track } from '@/lib/analytics';
 import { formatDocumentTitle } from '@/lib/document-title';
+import { isDev } from '@/lib/env';
 
 export const Route = createFileRoute(
   '/_protected/settings/collections/$collectionId',
@@ -163,7 +164,7 @@ function CollectionSettingsPage() {
       <InclusionCard data={data} />
       <ManageCollectionCard collection={collection} collections={collections} />
 
-      {import.meta.env.DEV ? (
+      {isDev() ? (
         <section className="flex flex-col gap-3 border-t pt-6">
           <h2 className="font-heading text-base font-semibold">Developer</h2>
           <DevPlanCard />

@@ -41,6 +41,7 @@ import { notificationDestinationsQueryOptions } from '@/features/notifications/q
 import { useSetDevPlan } from '@/features/plans/mutations';
 import { planQueryOptions } from '@/features/plans/queries';
 import { subscriptionsQueryOptions } from '@/features/subscriptions/queries';
+import { isDev } from '@/lib/env';
 
 export function AppSidebar() {
   const { collectionId } = useParams({ from: '/_protected/c/$collectionId' });
@@ -118,7 +119,7 @@ export function AppSidebar() {
                 <DropdownMenuLabel className="truncate">
                   {user.email}
                 </DropdownMenuLabel>
-                {import.meta.env.DEV && plan && !plan.polarConfigured ? (
+                {isDev() && plan && !plan.polarConfigured ? (
                   <>
                     <DropdownMenuItem
                       disabled={setDevPlan.isPending}

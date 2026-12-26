@@ -18,6 +18,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { NotFoundPage } from '@/features/landing/components/not-found-page';
 import { umamiScript, usePageviewTracking } from '@/lib/analytics';
 import { formatDocumentTitle } from '@/lib/document-title';
+import { isDev } from '@/lib/env';
 
 import appCss from '../styles.css?url';
 
@@ -45,7 +46,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       {
         rel: 'icon',
         type: 'image/svg+xml',
-        href: import.meta.env.DEV ? '/favicon-dev.svg' : '/favicon.svg',
+        href: isDev() ? '/favicon-dev.svg' : '/favicon.svg',
       },
       {
         rel: 'stylesheet',
