@@ -105,8 +105,10 @@ function SettingsLayout() {
         <SettingsRail backTarget={backTarget} />
       </aside>
 
-      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Only the mobile nav belongs to the Sheet. Dialogs rendered inside a
+            Sheet root count as nested and skip their backdrop. */}
+        <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
           <header className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:hidden">
             <SheetTrigger
               render={
@@ -126,25 +128,25 @@ function SettingsLayout() {
             />
           </header>
 
-          <main className="flex-1 overflow-y-auto bg-background">
-            <Outlet />
-          </main>
-        </div>
+          <SheetContent
+            side="left"
+            className="w-72 gap-0 border-sidebar-border p-0"
+          >
+            <SheetTitle className="sr-only">Settings</SheetTitle>
+            <SheetDescription className="sr-only">
+              Account and collection settings
+            </SheetDescription>
+            <SettingsRail
+              backTarget={backTarget}
+              onNavigate={() => setMobileNavOpen(false)}
+            />
+          </SheetContent>
+        </Sheet>
 
-        <SheetContent
-          side="left"
-          className="w-72 gap-0 border-sidebar-border p-0"
-        >
-          <SheetTitle className="sr-only">Settings</SheetTitle>
-          <SheetDescription className="sr-only">
-            Account and collection settings
-          </SheetDescription>
-          <SettingsRail
-            backTarget={backTarget}
-            onNavigate={() => setMobileNavOpen(false)}
-          />
-        </SheetContent>
-      </Sheet>
+        <main className="flex-1 overflow-y-auto bg-background">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }

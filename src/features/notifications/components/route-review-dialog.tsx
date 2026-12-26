@@ -158,7 +158,7 @@ function RouteReviewContent({
           />
         </ScrollArea>
       )}
-      <DialogFooter className="m-0 border-t p-4">
+      <DialogFooter className="border-t px-6 py-4">
         <DialogClose
           render={<Button variant="outline" type="button" />}
           disabled={setRoute.isPending}
