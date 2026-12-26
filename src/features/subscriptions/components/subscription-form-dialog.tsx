@@ -199,7 +199,7 @@ export function SubscriptionFormDialog({
       onOpenChange={props.onOpenChange}
       onOpenChangeComplete={onOpenChangeComplete}
     >
-      <DialogContent className="sm:max-w-lg" finalFocus={finalFocus}>
+      <DialogContent finalFocus={finalFocus}>
         <SubscriptionForm {...props} />
       </DialogContent>
     </Dialog>

@@ -461,7 +461,7 @@ function ReviewTableRow({
           size="md"
         />
       </TableCell>
-      <TableCell className="w-full min-w-56 px-3 py-2.5 align-top whitespace-normal">
+      <TableCell className="w-full min-w-40 px-3 py-2.5 align-top whitespace-normal">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span
             className={cn(

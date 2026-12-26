@@ -63,7 +63,7 @@ export function SigningSecretDialog({
         onOpenChange(open);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             Signing secret for {secret?.destinationName}

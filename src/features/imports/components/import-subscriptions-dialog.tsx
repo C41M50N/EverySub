@@ -469,7 +469,8 @@ function ImportDialog({
       }}
     >
       <DialogContent
-        className="flex max-h-[min(88vh,56rem)] flex-col gap-0 p-0 sm:max-w-5xl"
+        size="wide"
+        className="flex max-h-[min(88vh,56rem)] flex-col gap-0 p-0"
         finalFocus={finalFocus}
       >
         <DialogHeader className="px-6 pt-6 pb-5">

@@ -51,7 +51,7 @@ export function RouteReviewDialog({
 }: RouteReviewDialogProps) {
   return (
     <Dialog open={target !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(40rem,90svh)] flex-col gap-0 p-0 sm:max-w-lg">
+      <DialogContent className="flex max-h-[min(40rem,90svh)] flex-col gap-0 p-0">
         <RouteReviewContent
           target={target}
           onOpenChange={onOpenChange}
