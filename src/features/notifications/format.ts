@@ -18,13 +18,6 @@ const weekdayDateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
 });
-const longDateFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-});
 const monthFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const monthNameFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
 
@@ -34,10 +27,6 @@ export function formatShortDate(dateKey: string): string {
 
 export function formatWeekdayDate(dateKey: string): string {
   return weekdayDateFormat.format(dateKeyToUtc(dateKey));
-}
-
-export function formatLongDate(dateKey: string): string {
-  return longDateFormat.format(dateKeyToUtc(dateKey));
 }
 
 export function formatMonth(monthKey: string): string {

@@ -14,13 +14,3 @@ export const getRequestSession = createServerOnlyFn(async () => {
 export const getSession = createServerFn({ method: 'GET' }).handler(async () => {
   return getRequestSession();
 });
-
-export const ensureSession = createServerFn({ method: 'GET' }).handler(async () => {
-  const session = await getRequestSession();
-
-  if (!session) {
-    throw new Error('Unauthorized');
-  }
-
-  return session;
-});

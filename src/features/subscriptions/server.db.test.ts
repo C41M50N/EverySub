@@ -3,7 +3,6 @@ import { expect, it } from 'vitest';
 
 import { createMyCategory } from '@/features/categories/server';
 import { createMyCollection } from '@/features/collections/server';
-import { createSubscriptionInvoice } from '@/features/invoices/server';
 import {
   categorizeMySubscriptions,
   createMySubscription,
@@ -17,6 +16,7 @@ import {
   undoMyDeactivation,
   updateMySubscription,
 } from '@/features/subscriptions/server';
+import { recordDueInvoices } from '@/jobs/due-invoices';
 import { db } from '@/lib/db';
 import { categoryTable } from '@/lib/db/category-schema';
 import { subscriptionInvoiceTable } from '@/lib/db/invoice-schema';
@@ -197,7 +197,7 @@ it('moves subscriptions with their categories by name and leaves recorded invoic
   const gym = await addSubscription({ ...alice, name: 'Gym', nextInvoiceDate: '2027-01-15' });
   const deactivatedAt = new Date('2026-09-30T12:00:00.000Z');
   await deactivateAt(gym.id, deactivatedAt);
-  const invoice = await createSubscriptionInvoice({ userId, subscriptionId: netflix.id });
+  await recordDueInvoices({ userId, now: new Date('2026-12-01T12:00:00Z') });
 
   await moveMySubscriptions({
     userId,
@@ -231,11 +231,11 @@ it('moves subscriptions with their categories by name and leaves recorded invoic
     { name: 'Xbox', collectionId: work.id, categoryId: workGaming[0].id },
   ]);
 
-  const [invoiceAfter] = await db
+  const [invoice] = await db
     .select()
     .from(subscriptionInvoiceTable)
-    .where(eq(subscriptionInvoiceTable.id, invoice.id));
-  expect(invoiceAfter).toMatchObject({ collectionId: alice.collectionId, category: 'Streaming' });
+    .where(eq(subscriptionInvoiceTable.subscriptionId, netflix.id));
+  expect(invoice).toMatchObject({ collectionId: alice.collectionId, category: 'Streaming' });
 });
 
 it('imports into existing categories by name, keeps deactivation times, and saves nothing when an item fails', async () => {
