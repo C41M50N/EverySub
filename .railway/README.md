@@ -14,16 +14,14 @@ Development runs only `Postgres`, retaining its existing database, volume, and p
 
 ## Apply infrastructure changes
 
-Install dependencies with `bun install`. Use the authenticated Railway CLI, select the environment explicitly, and inspect the plan before applying:
+Install dependencies with `bun install`. Use the authenticated Railway CLI, pass the project and environment explicitly (avoiding `railway link`'s interactive service prompt), and inspect the plan before applying:
 
 ```bash
-railway link --project 120b73a9-0f02-4926-9272-1c3699384c9f --environment development
-railway config plan
-railway config apply --yes
+railway config plan --project 120b73a9-0f02-4926-9272-1c3699384c9f --environment development
+railway config apply --project 120b73a9-0f02-4926-9272-1c3699384c9f --environment development --yes
 
-railway link --project 120b73a9-0f02-4926-9272-1c3699384c9f --environment production
-railway config plan
-railway config apply --yes
+railway config plan --project 120b73a9-0f02-4926-9272-1c3699384c9f --environment production
+railway config apply --project 120b73a9-0f02-4926-9272-1c3699384c9f --environment production --yes
 ```
 
 IaC is applied by the CLI; Railway does not evaluate `.railway/railway.ts` when GitHub source deployments run. Apply infrastructure changes to both environments when editing this file. Git pushes to `main` deploy application code to production once GitHub CI passes for that commit.
@@ -39,25 +37,25 @@ Do not run `db:generate` as part of deployment. Pre-deploy applies the migration
 Production credentials live in Railway shared variables; the IaC file contains only references. Configure the following in production before applying. Local app and job credentials belong in `.env.local`; the database-only development environment does not need app shared variables.
 
 - `BETTER_AUTH_SECRET`: a random secret separate from the one used locally.
-- Production's app services use the literal `https://everysub.app` for `BETTER_AUTH_URL` from IaC. Set local `BETTER_AUTH_URL` to `https://dev.everysub.com`.
+- Production's app services use the literal `https://everysub.app` for `BETTER_AUTH_URL` from IaC. Set local `BETTER_AUTH_URL` to `https://dev.everysub.app`.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 - `LOGO_DEV_SECRET_KEY`, `LOGO_DEV_PUBLISHABLE_KEY`, `OPENAI_API_KEY` (optional; empty disables the corresponding feature).
 - `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET` (optional; billing stays unconfigured and all users fall back to `DEFAULT_PLAN` until both are configured). Production sets `POLAR_ENVIRONMENT` to `production` from IaC.
 - `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, `RESEND_WEBHOOK_SECRET` (optional; email stays unavailable until all are configured).
 
-Production `DATABASE_URL` references `Postgres.DATABASE_URL` over Railway private networking. Local development uses development Postgres's `DATABASE_PUBLIC_URL`. Never put secret values into the IaC file or commit `.env.local`. Adding a new shared variable also requires a reference on each production service that needs it.
+Production `DATABASE_URL` references `Postgres.DATABASE_URL` over Railway private networking. Local development uses development Postgres's `DATABASE_PUBLIC_URL`. Never put secret values into the IaC file or commit `.env.local`. Adding a new shared variable also requires a reference on each production service that needs it. Railway stages shared variable edits in the dashboard until deployed, so deploy pending changes and verify services resolve them after updating.
 
 ## Hosts and Google sign-in
 
 Production: `https://everysub.app`.
 
-Local development: `https://dev.everysub.com`.
+Local development: `https://dev.everysub.app`.
 
 The Google OAuth client needs both origins and these exact authorized redirects:
 
 ```text
 https://everysub.app/api/auth/callback/google
-https://dev.everysub.com/api/auth/callback/google
+https://dev.everysub.app/api/auth/callback/google
 ```
 
 Railway IaC retains an existing custom domain but cannot register a new one. For initial provisioning, create the web service without its `domains` field, register the domain with `railway domain everysub.app --service web --port 8080`, then restore the field. For `everysub.app`, Railway Domains manages DNS and automatically creates the ANAME routing and TXT ownership records. Manage these alongside the existing Resend records at `railway.com/workspace/domains/everysub.app`. For an externally registered domain, add the records returned by Railway at its DNS provider. Check `railway domain status everysub.app --service web --json` for DNS and certificate readiness.

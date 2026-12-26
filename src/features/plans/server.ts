@@ -5,6 +5,7 @@ import { isPolarConfigured } from '@/features/billing/polar';
 import { getPlanLimits, isPlanTier, type PlanLimits, type PlanTier } from '@/features/plans/config';
 import { db } from '@/lib/db';
 import { billingAccountTable } from '@/lib/db/billing-schema';
+import { isDev } from '@/lib/env';
 
 export const DEV_PLAN_COOKIE = 'everysub_dev_plan';
 
@@ -27,8 +28,7 @@ function getDefaultPlan(): PlanTier {
 }
 
 async function readDevPlanOverride(): Promise<PlanTier | null> {
-  // Outside Vite (scheduled jobs, Playwright fixtures), `import.meta.env` is undefined.
-  if (!import.meta.env?.DEV) {
+  if (!isDev()) {
     return null;
   }
 

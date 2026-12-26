@@ -31,7 +31,7 @@ bun install
 ```dotenv
 DATABASE_URL=
 BETTER_AUTH_SECRET=
-BETTER_AUTH_URL=https://dev.everysub.com
+BETTER_AUTH_URL=https://dev.everysub.app
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
@@ -52,17 +52,17 @@ POLAR_WEBHOOK_SECRET=
 POLAR_ENVIRONMENT=sandbox
 ```
 
-Set the Google OAuth callback URL to `https://dev.everysub.com/api/auth/callback/google`. Apply the existing Drizzle migrations to your local database with `bun run db:migrate`.
+Set the Google OAuth callback URL to `https://dev.everysub.app/api/auth/callback/google`. Apply the existing Drizzle migrations to your local database with `bun run db:migrate`.
 
 ```bash
 bun run dev
 ```
 
-The app runs at **https://dev.everysub.com**. The dev script requests `.com` (alongside `.dev` and `.localhost`) and registers `dev.everysub`. Portless manages the local HTTPS certificate and hosts entry. If an existing Portless proxy was started without `.com` support, restart it from an interactive terminal before running the app:
+The app runs at **https://dev.everysub.app**. The dev script requests `.app` (alongside `.com` and `.dev`) and registers `dev.everysub`. Portless manages the local HTTPS certificate and hosts entry. If an existing Portless proxy was started without `.app` support, restart it from an interactive terminal before running the app:
 
 ```bash
 bunx portless proxy stop
-bunx portless proxy start --tld com --tld dev --tld localhost
+bunx portless proxy start --tld app --tld com --tld dev --tld localhost
 ```
 
 Portless may ask for your system password because the HTTPS proxy uses port 443. Restarting the shared proxy may briefly disconnect other local Portless apps.
@@ -78,6 +78,8 @@ Portless may ask for your system password because the HTTPS proxy uses port 443.
 | `bun run test`             | Run all tests (see Tests below)                |
 | `bun run test:unit`        | Run unit tests only                            |
 | `bun run test:db`          | Run database tests against local Postgres      |
+| `bun run test:e2e`         | Run Playwright browser tests                   |
+| `bun run typecheck`        | Generate Varlock types and run TypeScript      |
 | `bun run lint`             | Run Oxlint                                     |
 | `bun run fmt:check`        | Check formatting with Oxfmt                    |
 | `bun run db:check`         | Verify Drizzle migration snapshots and journal |
@@ -141,7 +143,7 @@ See [the Railway deployment guide](.railway/README.md) for configuration changes
 
 ## Project map
 
-- [`src/features`](src/features) contains the subscription, collection, invoice, dashboard, auth, import, and notification features.
+- [`src/features`](src/features) contains the subscription, collection, invoice, dashboard, auth, import, notification, plan, and billing features.
 - [`src/routes`](src/routes) contains public, account, and collection-scoped app routes and API endpoints.
 - [`src/jobs`](src/jobs) holds the scheduled job that records invoices and sends notifications.
 - [`src/lib/db`](src/lib/db) holds the Drizzle schema and database client; [`drizzle`](drizzle) holds migrations.

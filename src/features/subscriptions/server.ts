@@ -22,6 +22,7 @@ import { db, type DbTransaction } from '@/lib/db';
 import { categoryTable } from '@/lib/db/category-schema';
 import { collectionTable } from '@/lib/db/collection-schema';
 import { subscriptionTable } from '@/lib/db/subscription-schema';
+import { isDev } from '@/lib/env';
 import { UserFacingError } from '@/lib/errors';
 
 export type Subscription = typeof subscriptionTable.$inferSelect;
@@ -308,7 +309,7 @@ export async function importMySubscriptions(input: {
 // The seed/clear server functions still get RPC endpoints in production builds
 // even though their UI is hidden, so the server has to refuse them too.
 function assertDevOnly() {
-  if (!import.meta.env.DEV) {
+  if (!isDev()) {
     throw new Error('Only available in development');
   }
 }

@@ -1,8 +1,9 @@
 import { Badge } from '@/components/ui/badge';
+import { isDev } from '@/lib/env';
 import { cn } from '@/lib/utils';
 
 export function DevEnvironmentBadge({ className }: { className?: string }) {
-  if (!import.meta.env.DEV) return null;
+  if (!isDev()) return null;
 
   return (
     <Badge

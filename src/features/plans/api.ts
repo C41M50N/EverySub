@@ -5,6 +5,7 @@ import { requireAuthMiddleware } from '@/features/auth/middleware';
 import { isPolarConfigured } from '@/features/billing/polar';
 import { PLAN_TIERS } from '@/features/plans/config';
 import { DEV_PLAN_COOKIE, getMyPlanSummary } from '@/features/plans/server';
+import { isDev } from '@/lib/env';
 
 const setDevPlanInputSchema = z.object({
   tier: z.enum(PLAN_TIERS),
@@ -18,7 +19,7 @@ export const setDevPlan = createServerFn({ method: 'POST' })
   .middleware([requireAuthMiddleware])
   .validator(setDevPlanInputSchema)
   .handler(async ({ data }) => {
-    if (!import.meta.env?.DEV) {
+    if (!isDev()) {
       throw new Error('Only available in development');
     }
 

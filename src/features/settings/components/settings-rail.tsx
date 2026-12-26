@@ -47,6 +47,7 @@ import {
   getLastVisitedCollectionId,
   resolveSettingsBackCollection,
 } from '@/features/settings/navigation';
+import { isDev } from '@/lib/env';
 import { cn } from '@/lib/utils';
 
 export type SettingsBackTarget = { id: string; name: string } | null;
@@ -308,7 +309,7 @@ function AccountMenu({ onNavigate }: { onNavigate?: () => void }) {
               <MenuActionItem icon={SparklesIcon} label="Upgrade to Pro" />
             </DropdownMenuItem>
           ) : null}
-          {import.meta.env.DEV && plan && !plan.polarConfigured ? (
+          {isDev() && plan && !plan.polarConfigured ? (
             <DropdownMenuItem
               disabled={setDevPlan.isPending}
               onClick={handleToggleDevPlan}

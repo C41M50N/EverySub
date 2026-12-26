@@ -12,12 +12,13 @@ import {
 import { PLAN_TIERS, type PlanTier } from '@/features/plans/config';
 import { useSetDevPlan } from '@/features/plans/mutations';
 import { planQueryOptions } from '@/features/plans/queries';
+import { isDev } from '@/lib/env';
 
 export function DevPlanCard() {
   const { data: plan } = useQuery(planQueryOptions());
   const setDevPlan = useSetDevPlan();
 
-  if (!import.meta.env.DEV || plan?.polarConfigured) {
+  if (!isDev() || plan?.polarConfigured) {
     return null;
   }
 
