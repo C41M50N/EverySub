@@ -5,6 +5,7 @@ import { XIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
+import { dialogContentSizes } from '@/components/ui/dialog-sizes';
 import { cn } from '@/lib/utils';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -38,15 +39,6 @@ function DialogOverlay({
     />
   );
 }
-
-/**
- * The only widths a dialog may take. Below `sm` every size fills the viewport
- * minus a 1rem gutter on each side. `AlertDialogContent` uses `default`.
- */
-const dialogContentSizes = {
-  default: 'sm:max-w-lg',
-  wide: 'sm:max-w-5xl',
-} as const;
 
 function DialogContent({
   className,
@@ -158,7 +150,6 @@ export {
   Dialog,
   DialogClose,
   DialogContent,
-  dialogContentSizes,
   DialogDescription,
   DialogFooter,
   DialogHeader,
