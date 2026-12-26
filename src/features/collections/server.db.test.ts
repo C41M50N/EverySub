@@ -9,8 +9,8 @@ import {
   duplicateMyCollection,
   renameMyCollection,
 } from '@/features/collections/server';
-import { createSubscriptionInvoice } from '@/features/invoices/server';
 import { createMySubscription } from '@/features/subscriptions/server';
+import { recordDueInvoices } from '@/jobs/due-invoices';
 import { db } from '@/lib/db';
 import { categoryTable } from '@/lib/db/category-schema';
 import { collectionTable } from '@/lib/db/collection-schema';
@@ -82,10 +82,10 @@ it('deletes a collection with everything in it and nothing outside it', async ()
   const work = await createMyCollection({ userId, name: 'Work' });
 
   // The account's first save goes into Work, so onboarding points at it.
-  const slack = await addSubscription({ userId, collectionId: work.id, name: 'Slack' });
+  await addSubscription({ userId, collectionId: work.id, name: 'Slack' });
   await addSubscription({ ...alice, name: 'Netflix' });
   await addSubscription({ ...bob, name: 'Hulu' });
-  await createSubscriptionInvoice({ userId, subscriptionId: slack.id });
+  await recordDueInvoices({ now: new Date('2026-12-01T12:00:00Z') });
 
   const [discord] = await db
     .insert(notificationDestinationTable)
@@ -110,7 +110,12 @@ it('deletes a collection with everything in it and nothing outside it', async ()
   ).toEqual(['Hulu', 'Netflix']);
   expect(await categoryNames(work.id)).toEqual([]);
   expect(await categoryNames(alice.collectionId)).toHaveLength(7);
-  expect(await db.select().from(subscriptionInvoiceTable)).toEqual([]);
+  expect(
+    await db
+      .select({ name: subscriptionInvoiceTable.name })
+      .from(subscriptionInvoiceTable)
+      .orderBy(asc(subscriptionInvoiceTable.name)),
+  ).toEqual([{ name: 'Hulu' }, { name: 'Netflix' }]);
 
   expect(await db.select().from(notificationDestinationTable)).toHaveLength(1);
   expect(await db.select().from(notificationRouteTable)).toMatchObject([
