@@ -4,5 +4,5 @@
  */
 export const dialogContentSizes = {
   default: 'sm:max-w-lg',
-  wide: 'sm:max-w-5xl',
+  wide: 'sm:max-w-4xl',
 } as const;
