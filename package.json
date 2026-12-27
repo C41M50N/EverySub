@@ -23,6 +23,7 @@
     "jobs:run": "varlock run -- bun src/jobs/run-scheduled-jobs.ts",
     "email:dev": "email dev --dir src/features/notifications/email/previews --port 3030",
     "import:eval": "varlock run -- bun scripts/smart-import-eval.ts",
+    "mcp:eval": "VARLOCK_ENV=test varlock run -- bun scripts/mcp-eval.ts",
     "db:check": "varlock run -- drizzle-kit check",
     "db:generate": "varlock run -- drizzle-kit generate",
     "db:migrate": "varlock run -- drizzle-kit migrate",
@@ -38,6 +39,7 @@
     "@cbuff/ai": "^3.0.0",
     "@date-fns/tz": "^1.5.0",
     "@fontsource-variable/inter": "^5.2.8",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@polar-sh/config": "^1.0.1",
     "@polar-sh/sdk": "^1.9.0",
     "@tailwindcss/vite": "^4.3.2",
@@ -79,6 +81,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@cbuff/eval-express": "^0.4.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.64.1",
     "@react-email/ui": "6.11.0",
     "@tailwindcss/typography": "^0.5.20",
