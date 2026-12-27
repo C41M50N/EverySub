@@ -62,7 +62,7 @@ bun run test:db
 
 The data lives in memory and is gone when the container stops. Run `docker compose down` to stop it.
 
-Each run applies the committed migrations in `drizzle/` to the test database, the same way production is migrated. Before every test, every table is truncated, so each test seeds exactly what it needs and nothing leaks between tests. Files in the `db` project run one at a time because the jobs under test process every user in the database.
+Each run applies the committed migrations in `drizzle/` to the test database, the same way production is migrated. Before every test, application tables are truncated (except `oauth_resource`, which Better Auth's `mcp()` plugin seeds once per process at startup), so each test seeds exactly what it needs and nothing leaks between tests. Files in the `db` project run one at a time because the jobs under test process every user in the database.
 
 Helpers in `src/test/db.ts`:
 

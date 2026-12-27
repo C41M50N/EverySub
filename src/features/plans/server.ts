@@ -27,9 +27,41 @@ function getDefaultPlan(): PlanTier {
   return 'pro';
 }
 
-async function readDevPlanOverride(): Promise<PlanTier | null> {
+function readCookieValue(cookieHeader: string | null | undefined, name: string): string | null {
+  if (!cookieHeader) {
+    return null;
+  }
+
+  for (const part of cookieHeader.split(';')) {
+    const separator = part.indexOf('=');
+
+    if (separator === -1) {
+      continue;
+    }
+
+    if (part.slice(0, separator).trim() === name) {
+      const rawValue = part.slice(separator + 1).trim();
+
+      try {
+        return decodeURIComponent(rawValue);
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  return null;
+}
+
+async function readDevPlanOverride(headers?: Headers): Promise<PlanTier | null> {
   if (!isDev()) {
     return null;
+  }
+
+  const fromHeaders = readCookieValue(headers?.get('cookie'), DEV_PLAN_COOKIE);
+
+  if (isPlanTier(fromHeaders)) {
+    return fromHeaders;
   }
 
   try {
@@ -75,12 +107,12 @@ export async function getSyncedUserPlans(userIds: readonly string[]): Promise<Ma
   return plans;
 }
 
-export async function getUserPlan(userId: string): Promise<PlanTier> {
+export async function getUserPlan(userId: string, headers?: Headers): Promise<PlanTier> {
   if (isPolarConfigured()) {
     return getSyncedUserPlan(userId);
   }
 
-  return (await readDevPlanOverride()) ?? getDefaultPlan();
+  return (await readDevPlanOverride(headers)) ?? getDefaultPlan();
 }
 
 export async function getUserPlans(userIds: readonly string[]): Promise<Map<string, PlanTier>> {

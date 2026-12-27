@@ -30,6 +30,7 @@ export type PlanLimits = {
   maxSubscriptionsPerCollection: number;
   maxCategoriesPerCollection: number;
   notificationsEnabled: boolean;
+  mcpEnabled: boolean;
   /** Webhook and Discord destinations combined; account email is separately limited to one. */
   maxWebhookDestinations: number;
   maxTestNotificationsPerHour: number;
@@ -45,6 +46,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     maxSubscriptionsPerCollection: 250,
     maxCategoriesPerCollection: 50,
     notificationsEnabled: false,
+    mcpEnabled: false,
     maxWebhookDestinations: 0,
     maxTestNotificationsPerHour: 0,
     smartImport: {
@@ -62,6 +64,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     maxSubscriptionsPerCollection: 250,
     maxCategoriesPerCollection: 50,
     notificationsEnabled: true,
+    mcpEnabled: true,
     maxWebhookDestinations: 10,
     maxTestNotificationsPerHour: 15,
     smartImport: {
@@ -74,6 +77,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
 };
 
 export const NOTIFICATIONS_PRO_MESSAGE = 'Notifications are included with Pro.';
+export const MCP_PRO_MESSAGE = 'MCP server access is included with Pro.';
 
 export function isPlanTier(value: string | null | undefined): value is PlanTier {
   return value === 'free' || value === 'pro';
