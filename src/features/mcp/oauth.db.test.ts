@@ -202,12 +202,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     expect(consentDetails.client.redirectTarget).toBe('127.0.0.1:43210');
     expect(consentDetails.client.isLoopbackRedirect).toBe(true);
     expect(consentDetails.client.isVerifiedClient).toBe(false);
-    expect(consentDetails.scopes.map((s) => s.key)).toEqual([
-      'subscriptions:read',
-      'subscriptions:write',
-      'offline_access',
-      'identity',
-    ]);
+    expect(consentDetails.scopes.map((s) => s.key)).toEqual(['subscriptions:read', 'subscriptions:write', 'identity']);
 
     const tamperedConsent = await getOAuthConsentDetails({
       userId,

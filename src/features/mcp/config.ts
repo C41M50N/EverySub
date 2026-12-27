@@ -67,14 +67,6 @@ export function describeOAuthScopes(scopes: readonly string[]): ScopeDisplayItem
     });
   }
 
-  if (scopeSet.has('offline_access')) {
-    items.push({
-      key: 'offline_access',
-      label: 'Stay connected',
-      description: 'Refresh access automatically so you do not need to sign in every hour.',
-    });
-  }
-
   if ([...OIDC_IDENTITY_SCOPES].some((scope) => scopeSet.has(scope))) {
     items.push({
       key: 'identity',

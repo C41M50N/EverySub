@@ -37,7 +37,6 @@ describe('OAuth scope parsing and descriptions', () => {
     expect(described.map((item) => item.key)).toEqual([
       'subscriptions:read',
       'subscriptions:write',
-      'offline_access',
       'identity',
       'custom:beta',
     ]);
