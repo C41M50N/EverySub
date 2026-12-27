@@ -12,10 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ProtectedRouteRouteImport } from './routes/_protected/route'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as ProtectedDashboardRouteImport } from './routes/_protected/dashboard'
 import { Route as ProtectedSettingsRouteRouteImport } from './routes/_protected/settings/route'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ProtectedCCollectionIdRouteRouteImport } from './routes/_protected/c.$collectionId/route'
+import { Route as ProtectedOauthConsentRouteImport } from './routes/_protected/oauth/consent'
 import { Route as ProtectedSettingsBillingRouteImport } from './routes/_protected/settings/billing'
 import { Route as ProtectedSettingsGeneralRouteImport } from './routes/_protected/settings/general'
 import { Route as ProtectedSettingsNotificationsRouteImport } from './routes/_protected/settings/notifications'
@@ -42,6 +44,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
+  id: '/.well-known/$',
+  path: '/.well-known/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProtectedDashboardRoute = ProtectedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -63,6 +70,11 @@ const ProtectedCCollectionIdRouteRoute =
     path: '/c/$collectionId',
     getParentRoute: () => ProtectedRouteRoute,
   } as any)
+const ProtectedOauthConsentRoute = ProtectedOauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
 const ProtectedSettingsBillingRoute =
   ProtectedSettingsBillingRouteImport.update({
     id: '/billing',
@@ -130,9 +142,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/settings': typeof ProtectedSettingsRouteRouteWithChildren
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/dashboard': typeof ProtectedDashboardRoute
   '/api/health': typeof ApiHealthRoute
   '/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
+  '/oauth/consent': typeof ProtectedOauthConsentRoute
   '/settings/billing': typeof ProtectedSettingsBillingRoute
   '/settings/general': typeof ProtectedSettingsGeneralRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
@@ -149,9 +163,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/settings': typeof ProtectedSettingsRouteRouteWithChildren
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/dashboard': typeof ProtectedDashboardRoute
   '/api/health': typeof ApiHealthRoute
   '/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
+  '/oauth/consent': typeof ProtectedOauthConsentRoute
   '/settings/billing': typeof ProtectedSettingsBillingRoute
   '/settings/general': typeof ProtectedSettingsGeneralRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
@@ -170,9 +186,11 @@ export interface FileRoutesById {
   '/_protected': typeof ProtectedRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/_protected/settings': typeof ProtectedSettingsRouteRouteWithChildren
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_protected/dashboard': typeof ProtectedDashboardRoute
   '/api/health': typeof ApiHealthRoute
   '/_protected/c/$collectionId': typeof ProtectedCCollectionIdRouteRouteWithChildren
+  '/_protected/oauth/consent': typeof ProtectedOauthConsentRoute
   '/_protected/settings/billing': typeof ProtectedSettingsBillingRoute
   '/_protected/settings/general': typeof ProtectedSettingsGeneralRoute
   '/_protected/settings/notifications': typeof ProtectedSettingsNotificationsRoute
@@ -191,9 +209,11 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/settings'
+    | '/.well-known/$'
     | '/dashboard'
     | '/api/health'
     | '/c/$collectionId'
+    | '/oauth/consent'
     | '/settings/billing'
     | '/settings/general'
     | '/settings/notifications'
@@ -210,9 +230,11 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/settings'
+    | '/.well-known/$'
     | '/dashboard'
     | '/api/health'
     | '/c/$collectionId'
+    | '/oauth/consent'
     | '/settings/billing'
     | '/settings/general'
     | '/settings/notifications'
@@ -230,9 +252,11 @@ export interface FileRouteTypes {
     | '/_protected'
     | '/login'
     | '/_protected/settings'
+    | '/.well-known/$'
     | '/_protected/dashboard'
     | '/api/health'
     | '/_protected/c/$collectionId'
+    | '/_protected/oauth/consent'
     | '/_protected/settings/billing'
     | '/_protected/settings/general'
     | '/_protected/settings/notifications'
@@ -250,6 +274,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ProtectedRouteRoute: typeof ProtectedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
+  DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiSubscriptionsExportRoute: typeof ApiSubscriptionsExportRoute
@@ -280,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/$': {
+      id: '/.well-known/$'
+      path: '/.well-known/$'
+      fullPath: '/.well-known/$'
+      preLoaderRoute: typeof DotwellKnownSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_protected/dashboard': {
       id: '/_protected/dashboard'
       path: '/dashboard'
@@ -306,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/c/$collectionId'
       fullPath: '/c/$collectionId'
       preLoaderRoute: typeof ProtectedCCollectionIdRouteRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/oauth/consent': {
+      id: '/_protected/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof ProtectedOauthConsentRouteImport
       parentRoute: typeof ProtectedRouteRoute
     }
     '/_protected/settings/billing': {
@@ -432,6 +471,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedSettingsRouteRoute: typeof ProtectedSettingsRouteRouteWithChildren
   ProtectedDashboardRoute: typeof ProtectedDashboardRoute
   ProtectedCCollectionIdRouteRoute: typeof ProtectedCCollectionIdRouteRouteWithChildren
+  ProtectedOauthConsentRoute: typeof ProtectedOauthConsentRoute
 }
 
 const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
@@ -439,6 +479,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedDashboardRoute: ProtectedDashboardRoute,
   ProtectedCCollectionIdRouteRoute:
     ProtectedCCollectionIdRouteRouteWithChildren,
+  ProtectedOauthConsentRoute: ProtectedOauthConsentRoute,
 }
 
 const ProtectedRouteRouteWithChildren = ProtectedRouteRoute._addFileChildren(
@@ -449,6 +490,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ProtectedRouteRoute: ProtectedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
+  DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiSubscriptionsExportRoute: ApiSubscriptionsExportRoute,

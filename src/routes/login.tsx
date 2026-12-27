@@ -1,4 +1,9 @@
-import { Link, createFileRoute, redirect } from '@tanstack/react-router';
+import {
+  Link,
+  createFileRoute,
+  redirect,
+  useLocation,
+} from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { DevEnvironmentBadge } from '@/components/dev-environment-badge';
@@ -18,6 +23,7 @@ import { LoginShowcase } from '@/features/landing/components/login-showcase';
 import { CompactFooter } from '@/features/landing/components/site-footer';
 import { Wordmark } from '@/features/landing/components/wordmark';
 import { focusRing, landingButtonVariants } from '@/features/landing/styles';
+import { getOAuthLoginPrompt } from '@/features/mcp/oauth-api';
 import { formatDocumentTitle } from '@/lib/document-title';
 import { cn } from '@/lib/utils';
 
@@ -35,14 +41,23 @@ export const Route = createFileRoute('/login')({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
     error: typeof search.error === 'string' ? search.error : undefined,
   }),
-  beforeLoad: async ({ search }) => {
-    const session = await getSession();
+  beforeLoad: async ({ location, search }) => {
+    const [session, oauthPrompt] = await Promise.all([
+      getSession(),
+      location.searchStr.includes('sig=')
+        ? getOAuthLoginPrompt({ data: { search: location.searchStr } })
+        : Promise.resolve({ isOAuthPrompt: false, clientName: null }),
+    ]);
 
-    if (session) {
+    // Signed OAuth prompts (e.g. prompt=login or max_age=0) must stay on /login
+    // so re-authentication resumes the MCP client authorization flow.
+    if (session && !oauthPrompt.isOAuthPrompt) {
       throw redirect({
         href: getSafeRedirect(search.redirect),
       });
     }
+
+    return { oauthPrompt };
   },
   component: Login,
 });
@@ -54,6 +69,8 @@ const PROMISES = [
 
 function Login() {
   const search = Route.useSearch();
+  const { oauthPrompt } = Route.useRouteContext();
+  const searchStr = useLocation({ select: (location) => location.searchStr });
   const [isPending, setIsPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -62,10 +79,18 @@ function Login() {
     setErrorMessage(null);
 
     const callbackURL = getSafeRedirect(search.redirect);
-    const errorCallbackURL =
-      callbackURL === FALLBACK_REDIRECT
-        ? '/login'
-        : `/login?${new URLSearchParams({ redirect: callbackURL })}`;
+    let errorCallbackURL: string;
+
+    if (oauthPrompt.isOAuthPrompt && searchStr) {
+      const errorParams = new URLSearchParams(searchStr);
+      errorParams.delete('error');
+      errorCallbackURL = `/login?${errorParams.toString()}`;
+    } else {
+      errorCallbackURL =
+        callbackURL === FALLBACK_REDIRECT
+          ? '/login'
+          : `/login?${new URLSearchParams({ redirect: callbackURL })}`;
+    }
 
     // On success the browser leaves for Google, so the button stays pending.
     // Every failure path must release it.
@@ -117,10 +142,16 @@ function Login() {
           <div className="flex w-full max-w-95 flex-col gap-10">
             <div className="flex flex-col gap-3.5">
               <h1 className="text-[44px]/12 tracking-[-0.045em] sm:text-[56px]/15">
-                Welcome back.
+                {oauthPrompt.isOAuthPrompt
+                  ? 'Sign in to connect.'
+                  : 'Welcome back.'}
               </h1>
               <p className="text-[17px]/6.5 text-ink-muted">
-                Sign in to see what’s renewing next and what it all adds up to.
+                {oauthPrompt.isOAuthPrompt
+                  ? oauthPrompt.clientName
+                    ? `Sign in to EverySub to review access for ${oauthPrompt.clientName}.`
+                    : 'Sign in to EverySub to review access for your MCP client.'
+                  : 'Sign in to see what’s renewing next and what it all adds up to.'}
               </p>
             </div>
             <div className="flex flex-col gap-4">
@@ -148,7 +179,9 @@ function Login() {
                 </p>
               ) : (
                 <p className="text-sm/5.25 text-ink-muted">
-                  New here? The same button creates your free account.
+                  {oauthPrompt.isOAuthPrompt
+                    ? 'You’ll confirm permissions on the next screen before anything connects.'
+                    : 'New here? The same button creates your free account.'}
                 </p>
               )}
             </div>

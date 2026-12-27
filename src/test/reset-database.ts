@@ -11,16 +11,21 @@ import { db } from '@/lib/db';
  * the test file's `vi.mock` calls. The seed helpers pull in the app's server
  * modules, so they are imported by test files, not by setup.
  */
+// Seeded once per process by Better Auth's `mcp()` plugin on startup.
+const PRESERVED_TABLES = new Set(['oauth_resource']);
+
 export async function resetDatabase() {
   const { rows } = await db.execute<{ tablename: string }>(
     sql`select tablename from pg_tables where schemaname = 'public'`,
   );
 
-  if (rows.length === 0) {
+  const tablesToTruncate = rows.filter((row) => !PRESERVED_TABLES.has(row.tablename));
+
+  if (tablesToTruncate.length === 0) {
     return;
   }
 
-  const tables = rows.map((row) => `"${row.tablename}"`).join(', ');
+  const tables = tablesToTruncate.map((row) => `"${row.tablename}"`).join(', ');
 
   await db.execute(sql.raw(`truncate table ${tables} restart identity cascade`));
 }

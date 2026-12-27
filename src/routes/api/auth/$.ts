@@ -1,16 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { auth } from '@/features/auth/server';
+import { handleAuthRouteRequest } from '@/features/mcp/discovery';
 
 export const Route = createFileRoute('/api/auth/$')({
   server: {
     handlers: {
-      GET: async ({ request }: { request: Request }) => {
-        return await auth.handler(request);
-      },
-      POST: async ({ request }: { request: Request }) => {
-        return await auth.handler(request);
-      },
+      GET: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
+      POST: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
+      DELETE: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
+      OPTIONS: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
     },
   },
 });
