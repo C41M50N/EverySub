@@ -12,7 +12,7 @@ type LogoDevSearchItem = {
   logo_url?: string;
 };
 
-/** Returns `[]` when unconfigured or on API failure so the icon picker degrades to manual entry. */
+/** Returns `[]` when unconfigured or on API failure so callers can fall back. */
 export async function searchBrands(query: string): Promise<BrandSearchResult[]> {
   const token = ENV.LOGO_DEV_SECRET_KEY;
   const trimmed = query.trim();

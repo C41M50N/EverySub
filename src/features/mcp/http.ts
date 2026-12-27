@@ -58,7 +58,6 @@ function checkUserRateLimit(
   timestamps.push(nowMs);
   requestBuckets.set(userId, timestamps);
 
-  // Prevent unbounded map growth across many inactive users.
   if (requestBuckets.size > 1_000) {
     for (const [key, entries] of requestBuckets) {
       if (entries.every((ts) => ts <= cutoff)) {

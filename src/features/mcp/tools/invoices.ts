@@ -285,7 +285,6 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
           endDate: range.endDateExclusive,
         };
 
-        // Fetch one extra row to detect truncation without a second query on small pages.
         const rows = await listMyInvoices(ctx.userId, { ...filter, limit: limit + 1 });
         const truncated = rows.length > limit;
         const page = truncated ? rows.slice(0, limit) : rows;
