@@ -45,11 +45,6 @@ export function parseScopeParam(rawScope: string | null | undefined): string[] {
   return scopes;
 }
 
-/**
- * Turns raw OAuth scope strings into deduplicated, user-facing permission items
- * for the consent screen, ordering subscription access ahead of background
- * refresh, account identity, and any unrecognized scope tokens.
- */
 export function describeOAuthScopes(scopes: readonly string[]): ScopeDisplayItem[] {
   const scopeSet = new Set(scopes);
   const items: ScopeDisplayItem[] = [];

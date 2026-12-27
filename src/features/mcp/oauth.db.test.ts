@@ -7,7 +7,6 @@ import { ENV } from 'varlock/env';
 import { describe, expect, it } from 'vitest';
 
 import { auth } from '@/features/auth/server';
-import { getMcpResourceUrl } from '@/features/mcp/config';
 import { handleAuthRouteRequest, handleWellKnownRequest } from '@/features/mcp/discovery';
 import { getOAuthConsentDetails, getOAuthLoginPromptDetails } from '@/features/mcp/oauth';
 import { extractSignedOAuthQuery } from '@/features/mcp/oauth-utils';
@@ -18,7 +17,8 @@ import { oauthConsent, session as sessionTable } from '@/lib/db/auth-schema';
 import { seedAccount } from '@/test/db';
 
 const BASE_URL = ENV.BETTER_AUTH_URL;
-const MCP_RESOURCE = getMcpResourceUrl(BASE_URL);
+const AUTH_ISSUER = new URL(BASE_URL).origin;
+const MCP_RESOURCE = `${AUTH_ISSUER}/mcp`;
 const REDIRECT_URI = 'http://127.0.0.1:43210/callback';
 
 async function createSessionCookie(userId: string): Promise<string> {
@@ -102,7 +102,7 @@ describe('OAuth 2.1 and MCP discovery endpoints', () => {
         bearer_methods_supported: string[];
       };
       expect(body.resource).toBe(MCP_RESOURCE);
-      expect(body.authorization_servers).toEqual([new URL(BASE_URL).origin]);
+      expect(body.authorization_servers).toEqual([AUTH_ISSUER]);
       expect(body.scopes_supported).toEqual(['subscriptions:read', 'subscriptions:write']);
       expect(body.bearer_methods_supported).toEqual(['header']);
     }
@@ -122,7 +122,7 @@ describe('OAuth 2.1 and MCP discovery endpoints', () => {
       code_challenge_methods_supported: string[];
       client_id_metadata_document_supported: boolean;
     };
-    expect(authServer.issuer).toBe(new URL(BASE_URL).origin);
+    expect(authServer.issuer).toBe(AUTH_ISSUER);
     expect(authServer.authorization_endpoint).toBe(`${BASE_URL}/api/auth/oauth2/authorize`);
     expect(authServer.token_endpoint).toBe(`${BASE_URL}/api/auth/oauth2/token`);
     expect(authServer.registration_endpoint).toBe(`${BASE_URL}/api/auth/oauth2/register`);
@@ -179,7 +179,9 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
 
     // Appended error param from a failed sign-in callback must not invalidate the prompt.
     expect((await getOAuthLoginPromptDetails(`${loginSearch}&error=callback_failed`)).status).toBe('valid');
-    expect(await getOAuthLoginPromptDetails(`${loginSearch}&sig=tampered`)).toEqual({ status: 'expired' });
+    expect(await getOAuthLoginPromptDetails(loginSearch.replace(/sig=[^&]+/, 'sig=tampered'))).toEqual({
+      status: 'expired',
+    });
     expect(await getOAuthLoginPromptDetails('')).toEqual({ status: 'none' });
 
     // 2. Authenticated authorize redirects to /oauth/consent with a valid signed query.
@@ -191,19 +193,21 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     const consentSearch = new URL(consentLocation!, BASE_URL).search;
     const consentDetails = await getOAuthConsentDetails({ userId, rawSearch: consentSearch, plan: 'pro' });
     expect(consentDetails.status).toBe('ready');
-    if (consentDetails.status === 'ready') {
-      expect(consentDetails.mcpEnabled).toBe(true);
-      expect(consentDetails.client.name).toBe('Claude Desktop');
-      expect(consentDetails.client.redirectTarget).toBe('127.0.0.1:43210');
-      expect(consentDetails.client.isLoopbackRedirect).toBe(true);
-      expect(consentDetails.client.isVerifiedClient).toBe(false);
-      expect(consentDetails.scopes.map((s) => s.key)).toEqual([
-        'subscriptions:read',
-        'subscriptions:write',
-        'offline_access',
-        'identity',
-      ]);
+    if (consentDetails.status !== 'ready') {
+      throw new Error('Expected consent details to be ready');
     }
+
+    expect(consentDetails.mcpEnabled).toBe(true);
+    expect(consentDetails.client.name).toBe('Claude Desktop');
+    expect(consentDetails.client.redirectTarget).toBe('127.0.0.1:43210');
+    expect(consentDetails.client.isLoopbackRedirect).toBe(true);
+    expect(consentDetails.client.isVerifiedClient).toBe(false);
+    expect(consentDetails.scopes.map((s) => s.key)).toEqual([
+      'subscriptions:read',
+      'subscriptions:write',
+      'offline_access',
+      'identity',
+    ]);
 
     const tamperedConsent = await getOAuthConsentDetails({
       userId,
@@ -213,9 +217,6 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     expect(tamperedConsent.status).toBe('invalid');
 
     // 3. Approving consent returns a redirect URI containing the authorization code and issuer.
-    const signedOAuthQuery = extractSignedOAuthQuery(consentSearch);
-    expect(signedOAuthQuery).not.toBeNull();
-
     const consentApproveRes = await handleAuthRouteRequest(
       new Request(`${BASE_URL}/api/auth/oauth2/consent`, {
         method: 'POST',
@@ -223,7 +224,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
           'Content-Type': 'application/json',
           Cookie: sessionCookie,
         },
-        body: JSON.stringify({ accept: true, oauth_query: signedOAuthQuery }),
+        body: JSON.stringify({ accept: true, oauth_query: consentDetails.signedOAuthQuery }),
       }),
     );
     expect(consentApproveRes.status).toBe(200);
@@ -233,7 +234,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     const callbackUrl = new URL(consentResult.url);
     expect(`${callbackUrl.origin}${callbackUrl.pathname}`).toBe(REDIRECT_URI);
     expect(callbackUrl.searchParams.get('state')).toBe('test-state-123');
-    expect(callbackUrl.searchParams.get('iss')).toBe(new URL(BASE_URL).origin);
+    expect(callbackUrl.searchParams.get('iss')).toBe(AUTH_ISSUER);
     const code = callbackUrl.searchParams.get('code');
     expect(code).toBeTruthy();
 
@@ -270,7 +271,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     const protectedHandler = requireMcpAuth(
       auth,
       (_req, claims) => Response.json({ sub: claims.sub, aud: claims.aud, iss: claims.iss, scope: claims.scope }),
-      { issuer: new URL(BASE_URL).origin, resource: MCP_RESOURCE },
+      { issuer: AUTH_ISSUER, resource: MCP_RESOURCE },
     );
 
     const unauthMcpRes = await protectedHandler(new Request(MCP_RESOURCE));
@@ -286,7 +287,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     const claims = (await verifiedRes.json()) as { sub: string; aud: string | string[]; iss: string; scope: string };
     expect(claims.sub).toBe(userId);
     expect(Array.isArray(claims.aud) ? claims.aud : [claims.aud]).toContain(MCP_RESOURCE);
-    expect(claims.iss).toBe(new URL(BASE_URL).origin);
+    expect(claims.iss).toBe(AUTH_ISSUER);
     expect(claims.scope.split(' ')).toEqual(expect.arrayContaining(['subscriptions:read', 'subscriptions:write']));
 
     // 6. Refresh token grant yields a fresh resource-bound access token.
@@ -351,16 +352,15 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
 
     const details = await getOAuthConsentDetails({ userId, rawSearch: consentSearch, plan: 'free' });
     expect(details.status).toBe('ready');
-    if (details.status === 'ready') {
-      expect(details.mcpEnabled).toBe(false);
-      // Spoofed homepage URI does not match the redirect host and must be dropped.
-      expect(details.client.verifiedUri).toBeNull();
-      expect(details.client.redirectTarget).toBe('evil.example');
-      expect(details.client.isVerifiedClient).toBe(false);
+    if (details.status !== 'ready') {
+      throw new Error('Expected consent details to be ready');
     }
 
-    const signedOAuthQuery = extractSignedOAuthQuery(consentSearch);
-    expect(signedOAuthQuery).not.toBeNull();
+    expect(details.mcpEnabled).toBe(false);
+    // Spoofed homepage URI does not match the redirect host and must be dropped.
+    expect(details.client.verifiedUri).toBeNull();
+    expect(details.client.redirectTarget).toBe('evil.example');
+    expect(details.client.isVerifiedClient).toBe(false);
 
     // Direct POST with accept: true must be refused server-side for Free users.
     const approveRes = await handleAuthRouteRequest(
@@ -370,7 +370,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
           'Content-Type': 'application/json',
           Cookie: freeCookie,
         },
-        body: JSON.stringify({ accept: true, oauth_query: signedOAuthQuery }),
+        body: JSON.stringify({ accept: true, oauth_query: details.signedOAuthQuery }),
       }),
     );
     expect(approveRes.status).toBe(403);
@@ -386,7 +386,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
           'Content-Type': 'application/json',
           Cookie: freeCookie,
         },
-        body: JSON.stringify({ accept: false, oauth_query: signedOAuthQuery }),
+        body: JSON.stringify({ accept: false, oauth_query: details.signedOAuthQuery }),
       }),
     );
     expect(denyRes.status).toBe(200);

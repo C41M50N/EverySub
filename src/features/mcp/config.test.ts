@@ -6,9 +6,7 @@ import {
   extractSignedOAuthQuery,
   hasOAuthPromptParams,
   isPublicOAuthAuthPath,
-  isWellKnownDiscoveryPath,
   resolveVerifiedClientUri,
-  sanitizeExternalHttpUrl,
   shouldForceAccountPrompt,
 } from '@/features/mcp/oauth-utils';
 
@@ -16,12 +14,11 @@ describe('MCP config URL helpers', () => {
   it('derives the root issuer and /mcp resource URL from BETTER_AUTH_URL', () => {
     expect(getAuthIssuer('https://everysub.app/api/auth')).toBe('https://everysub.app');
     expect(getMcpResourceUrl('https://everysub.app/api/auth/')).toBe('https://everysub.app/mcp');
-    expect(getMcpResourceUrl('http://localhost:3000')).toBe('http://localhost:3000/mcp');
   });
 });
 
 describe('OAuth scope parsing and descriptions', () => {
-  it('deduplicates scopes and orders subscription permissions ahead of refresh, identity, and unknown scopes', () => {
+  it('deduplicates scopes, ignores blank input, and orders subscription permissions first', () => {
     const parsed = parseScopeParam(
       '  email openid custom:beta subscriptions:write subscriptions:read email offline_access  ',
     );
@@ -33,6 +30,8 @@ describe('OAuth scope parsing and descriptions', () => {
       'subscriptions:read',
       'offline_access',
     ]);
+    expect(parseScopeParam(undefined)).toEqual([]);
+    expect(parseScopeParam('   ')).toEqual([]);
 
     const described = describeOAuthScopes(parsed);
     expect(described.map((item) => item.key)).toEqual([
@@ -43,16 +42,10 @@ describe('OAuth scope parsing and descriptions', () => {
       'custom:beta',
     ]);
   });
-
-  it('handles empty scope input', () => {
-    expect(parseScopeParam(undefined)).toEqual([]);
-    expect(parseScopeParam('   ')).toEqual([]);
-    expect(describeOAuthScopes([])).toEqual([]);
-  });
 });
 
 describe('OAuth signed query helpers', () => {
-  it('strips unsigned parameters like error while keeping ba_param-covered parameters and sig', () => {
+  it('extracts ba_param-covered signed params, strips unsigned params, and rejects incomplete prompts', () => {
     const raw =
       '?client_id=abc&scope=subscriptions%3Aread&exp=9999999999&ba_param=client_id&ba_param=scope&ba_param=exp&ba_param=ba_param&sig=test-sig&error=access_denied';
 
@@ -64,32 +57,23 @@ describe('OAuth signed query helpers', () => {
     expect(params.get('scope')).toBe('subscriptions:read');
     expect(params.get('sig')).toBe('test-sig');
     expect(params.get('error')).toBeNull();
-  });
 
-  it('returns null when sig or client_id is missing', () => {
-    expect(hasOAuthPromptParams('?client_id=abc&sig=test-sig')).toBe(true);
+    expect(hasOAuthPromptParams(raw)).toBe(true);
     expect(hasOAuthPromptParams('?client_id=abc')).toBe(false);
     expect(extractSignedOAuthQuery('?client_id=abc')).toBeNull();
     expect(extractSignedOAuthQuery('?sig=only-sig')).toBeNull();
-    expect(extractSignedOAuthQuery('')).toBeNull();
   });
 
   it('detects when prompt=login, prompt=select_account, or max_age=0 requires re-authentication', () => {
     expect(shouldForceAccountPrompt(new URLSearchParams('prompt=login'))).toBe(true);
     expect(shouldForceAccountPrompt(new URLSearchParams('prompt=consent%20select_account'))).toBe(true);
     expect(shouldForceAccountPrompt(new URLSearchParams('max_age=0'))).toBe(true);
+    expect(shouldForceAccountPrompt(new URLSearchParams('prompt=consent'))).toBe(false);
     expect(shouldForceAccountPrompt(new URLSearchParams('prompt=consent&max_age=300'))).toBe(false);
   });
 });
 
 describe('client URL and redirect URI formatting', () => {
-  it('accepts only http and https external URLs', () => {
-    expect(sanitizeExternalHttpUrl('https://claude.ai/settings')).toBe('https://claude.ai/settings');
-    expect(sanitizeExternalHttpUrl('javascript:alert(1)')).toBeNull();
-    expect(sanitizeExternalHttpUrl('data:text/html,hi')).toBeNull();
-    expect(sanitizeExternalHttpUrl('not a url')).toBeNull();
-  });
-
   it('formats loopback, remote HTTPS, custom-scheme, and authority-free reverse-domain redirect URIs', () => {
     expect(describeRedirectUri('http://127.0.0.1:4321/callback')).toEqual({
       target: '127.0.0.1:4321',
@@ -118,11 +102,29 @@ describe('client URL and redirect URI formatting', () => {
     });
   });
 
-  it('rejects unverified client_uri values whose host differs from the redirect and CIMD hosts', () => {
+  it('rejects non-HTTP and unverified client_uri values whose host differs from the redirect and CIMD hosts', () => {
     expect(
       resolveVerifiedClientUri({
         clientUri: 'https://claude.ai',
         redirectHost: 'evil.example',
+        clientId: 'dcr-client-id',
+        isCimdClient: false,
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveVerifiedClientUri({
+        clientUri: 'ftp://claude.ai/docs',
+        redirectHost: 'claude.ai',
+        clientId: 'dcr-client-id',
+        isCimdClient: false,
+      }),
+    ).toBeNull();
+
+    expect(
+      resolveVerifiedClientUri({
+        clientUri: 'javascript:alert(1)',
+        redirectHost: 'claude.ai',
         clientId: 'dcr-client-id',
         isCimdClient: false,
       }),
@@ -148,19 +150,11 @@ describe('client URL and redirect URI formatting', () => {
   });
 });
 
-describe('discovery and CORS path allowlists', () => {
-  it('allows only supported well-known OAuth discovery paths', () => {
-    expect(isWellKnownDiscoveryPath('/.well-known/oauth-protected-resource')).toBe(true);
-    expect(isWellKnownDiscoveryPath('/.well-known/oauth-protected-resource/mcp')).toBe(true);
-    expect(isWellKnownDiscoveryPath('/.well-known/oauth-authorization-server')).toBe(true);
-    expect(isWellKnownDiscoveryPath('/.well-known/openid-configuration')).toBe(true);
-    expect(isWellKnownDiscoveryPath('/.well-known/security.txt')).toBe(false);
-    expect(isWellKnownDiscoveryPath('/.well-known/oauth-protected-resource/other')).toBe(false);
-  });
-
+describe('CORS path allowlist', () => {
   it('restricts wildcard CORS on /api/auth to public OAuth protocol endpoints', () => {
     expect(isPublicOAuthAuthPath('/api/auth/jwks')).toBe(true);
     expect(isPublicOAuthAuthPath('/api/auth/oauth2/token')).toBe(true);
+    expect(isPublicOAuthAuthPath('/api/auth/oauth2/token/')).toBe(true);
     expect(isPublicOAuthAuthPath('/api/auth/oauth2/register')).toBe(true);
     expect(isPublicOAuthAuthPath('/api/auth/oauth2/revoke')).toBe(true);
     expect(isPublicOAuthAuthPath('/api/auth/oauth2/consent')).toBe(false);

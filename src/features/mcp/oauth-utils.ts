@@ -30,7 +30,7 @@ export function isPublicOAuthAuthPath(pathname: string): boolean {
   return PUBLIC_OAUTH_AUTH_PATHS.has(normalizePathname(pathname));
 }
 
-export function stripLeadingQuestionMark(rawSearch: string): string {
+function stripLeadingQuestionMark(rawSearch: string): string {
   return rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch;
 }
 
@@ -82,7 +82,7 @@ export function extractSignedOAuthQuery(rawSearch: string): string | null {
   return signedParams.toString();
 }
 
-export function sanitizeExternalHttpUrl(rawUrl: string | null | undefined): string | null {
+function sanitizeExternalHttpUrl(rawUrl: string | null | undefined): string | null {
   if (!rawUrl) {
     return null;
   }
@@ -129,11 +129,7 @@ export function describeRedirectUri(rawRedirectUri: string | null | undefined): 
   }
 }
 
-/**
- * Only show a client-supplied homepage URI when its host matches a verified
- * identity (the validated redirect host, or the HTTPS host of a CIMD client_id).
- * Prevents dynamically registered clients from displaying a spoofed domain.
- */
+/** Prevents dynamically registered clients from displaying a spoofed domain via an unverified client URI. */
 export function resolveVerifiedClientUri(input: {
   clientUri: string | null | undefined;
   redirectHost: string | null;
