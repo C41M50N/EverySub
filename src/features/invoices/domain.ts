@@ -1,4 +1,16 @@
-import { addDays, addMonths, addWeeks, addYears, format, parseISO, startOfDay, startOfMonth } from 'date-fns';
+import {
+  addDays,
+  addMonths,
+  addWeeks,
+  addYears,
+  differenceInCalendarDays,
+  differenceInCalendarMonths,
+  differenceInCalendarYears,
+  format,
+  parseISO,
+  startOfDay,
+  startOfMonth,
+} from 'date-fns';
 
 import type { SubscriptionCostFrequency } from '@/features/subscriptions/server';
 
@@ -129,17 +141,51 @@ export function compareRecordedInvoices(a: RecordedInvoice, b: RecordedInvoice):
   );
 }
 
+function addInvoicePeriods(base: Date, frequency: SubscriptionCostFrequency, periods: number): string {
+  switch (frequency) {
+    case 'weekly':
+      return toDateKey(addWeeks(base, periods));
+    case 'monthly':
+      return toDateKey(addMonths(base, periods));
+    case 'yearly':
+      return toDateKey(addYears(base, periods));
+    case 'biennially':
+      return toDateKey(addYears(base, periods * 2));
+  }
+}
+
+function estimatePeriodsBefore(base: Date, target: Date, frequency: SubscriptionCostFrequency): number {
+  switch (frequency) {
+    case 'weekly':
+      return Math.floor(differenceInCalendarDays(target, base) / 7) - 1;
+    case 'monthly':
+      return differenceInCalendarMonths(target, base) - 1;
+    case 'yearly':
+      return differenceInCalendarYears(target, base) - 1;
+    case 'biennially':
+      return Math.floor(differenceInCalendarYears(target, base) / 2) - 1;
+  }
+}
+
 export function projectInvoices(
   subscriptions: ProjectionInput[],
   range: { startDate: string; endDate: string },
 ): ProjectedInvoice[] {
   const invoices: ProjectedInvoice[] = [];
+  const rangeStart = parseISO(range.startDate);
 
   for (const subscription of subscriptions) {
     let date = subscription.nextInvoiceDate;
 
-    while (date < range.startDate) {
-      date = advanceInvoiceDate(date, subscription.costFrequency);
+    if (date < range.startDate) {
+      const base = parseISO(date);
+      let periods = Math.max(1, estimatePeriodsBefore(base, rangeStart, subscription.costFrequency));
+      date = addInvoicePeriods(base, subscription.costFrequency, periods);
+
+      while (date < range.startDate) {
+        periods += 1;
+        date = addInvoicePeriods(base, subscription.costFrequency, periods);
+      }
     }
 
     while (date < range.endDate) {

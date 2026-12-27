@@ -1,23 +1,25 @@
-import type { McpServer } from '@modelcontextprotocol/server';
+import { type McpServer, requireScopes } from '@modelcontextprotocol/server';
 import { addMonths, parseISO } from 'date-fns';
 import { z } from 'zod';
 
 import { categoryNameSchema } from '@/features/categories/schema';
-import { createMyCategory } from '@/features/categories/server';
 import { listMyCollections } from '@/features/collections/server';
 import { projectInvoices, toDateKey } from '@/features/invoices/domain';
 import { listMyInvoices } from '@/features/invoices/server';
 import { assertMcpScope, type McpAuthContext } from '@/features/mcp/context';
 import {
+  assertBoundedIsoDate,
   buildFallbackIconRef,
   centsToUsd,
   dollarsToCents,
+  formatPublicDomain,
   inferKnownServiceDomain,
   normalizeExplicitDomain,
   PROJECTED_INVOICES_NOTE,
   RECORDED_INVOICES_NOTE,
   resolveCollectionMatch,
   runMcpTool,
+  tryNormalizeDomain,
 } from '@/features/mcp/format';
 import { getUserLocalDate } from '@/features/notifications/user-time-zone';
 import { setUpMyAccount } from '@/features/onboarding/server';
@@ -39,6 +41,8 @@ import { UserFacingError } from '@/lib/errors';
 
 const subscriptionNameInputSchema = z.string().trim().min(1, 'Name is required').max(100);
 const isoDateInputSchema = z.iso.date({ error: 'Use YYYY-MM-DD date format.' });
+const requireReadScope = requireScopes('subscriptions:read');
+const requireWriteScope = requireScopes('subscriptions:write');
 
 function formatSubscriptionOutput(subscription: SubscriptionListItem, collectionNameById: ReadonlyMap<string, string>) {
   const monthlyCents = Math.round(effectiveMonthlyCents(subscription));
@@ -51,7 +55,7 @@ function formatSubscriptionOutput(subscription: SubscriptionListItem, collection
     collectionId: subscription.collectionId,
     collectionName: collectionNameById.get(subscription.collectionId) ?? null,
     category: subscription.category,
-    domain: subscription.iconRef,
+    domain: formatPublicDomain(subscription.iconRef),
     costAmountCents: subscription.costAmount,
     costUsd: centsToUsd(subscription.costAmount),
     costFormatted: formatCurrencyFromCents(subscription.costAmount),
@@ -66,9 +70,9 @@ function formatSubscriptionOutput(subscription: SubscriptionListItem, collection
   };
 }
 
-async function resolveIconRef(name: string, explicitDomain?: string): Promise<string> {
-  if (explicitDomain !== undefined) {
-    return normalizeExplicitDomain(explicitDomain);
+async function resolveIconRef(name: string, normalizedExplicitDomain?: string): Promise<string> {
+  if (normalizedExplicitDomain !== undefined) {
+    return normalizedExplicitDomain;
   }
 
   const known = inferKnownServiceDomain(name);
@@ -78,9 +82,9 @@ async function resolveIconRef(name: string, explicitDomain?: string): Promise<st
   }
 
   const brands = await searchBrands(name);
-  const topDomain = brands[0]?.domain?.trim();
+  const topDomain = brands[0]?.domain ? tryNormalizeDomain(brands[0].domain) : null;
 
-  return topDomain ? normalizeExplicitDomain(topDomain) : buildFallbackIconRef(name);
+  return topDomain ?? buildFallbackIconRef(name);
 }
 
 async function resolveTargetCollectionForCreate(userId: string, collectionQuery?: string) {
@@ -112,7 +116,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       title: 'List subscriptions',
       description:
         'List subscriptions with optional filters by collection (ID or name), status (active, inactive, or all), category name, or search term.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         collection: z
           .string()
           .trim()
@@ -136,6 +140,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
           .optional()
           .describe('Case-insensitive substring match against subscription name.'),
       }),
+      scopeChallenge: requireReadScope,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -144,7 +149,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       },
     },
     async ({ collection, status, category, search }) =>
-      runMcpTool('Failed to list subscriptions.', async () => {
+      runMcpTool('list_subscriptions', 'Failed to list subscriptions.', async () => {
         assertMcpScope(ctx, 'subscriptions:read');
 
         const collections = await listMyCollections(ctx.userId);
@@ -187,9 +192,10 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       title: 'Get subscription details',
       description:
         'Get full details for a single subscription by ID, including its upcoming projected charges and recent recorded invoice snapshots.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         subscriptionId: z.string().trim().min(1).describe('Subscription ID.'),
       }),
+      scopeChallenge: requireReadScope,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -198,7 +204,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       },
     },
     async ({ subscriptionId }) =>
-      runMcpTool('Failed to load subscription.', async () => {
+      runMcpTool('get_subscription', 'Failed to load subscription.', async () => {
         assertMcpScope(ctx, 'subscriptions:read');
 
         const [subscription, collections] = await Promise.all([
@@ -259,7 +265,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       title: 'Create subscription',
       description:
         'Add a new active subscription in USD. Resolves collection and category by name (creating the category if needed).',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         name: subscriptionNameInputSchema.describe('Subscription service name (e.g., "Netflix").'),
         costUsd: z.number().nonnegative().describe('Recurring cost in USD (e.g., 15.99).'),
         costFrequency: subscriptionCostFrequencySchema.describe(
@@ -288,47 +294,42 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
           .optional()
           .describe('Whether renewal reminders may include this subscription. Defaults to true.'),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
-        openWorldHint: false,
+        openWorldHint: true,
       },
     },
     async ({ name, costUsd, costFrequency, nextInvoiceDate, collection, category, domain, notificationsIncluded }) =>
-      runMcpTool('Failed to create subscription.', async () => {
+      runMcpTool('create_subscription', 'Failed to create subscription.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
         const costAmount = dollarsToCents(costUsd);
+        const boundedDate = assertBoundedIsoDate(nextInvoiceDate, 'nextInvoiceDate');
+        const normalizedExplicitDomain = domain !== undefined ? normalizeExplicitDomain(domain) : undefined;
         const targetCollection = await resolveTargetCollectionForCreate(ctx.userId, collection);
-        const [iconRef, resolvedCategory] = await Promise.all([
-          resolveIconRef(name, domain),
-          category
-            ? createMyCategory({
-                userId: ctx.userId,
-                collectionId: targetCollection.id,
-                name: category,
-                plan: ctx.plan,
-              })
-            : Promise.resolve(null),
-        ]);
+        const iconRef = await resolveIconRef(name, normalizedExplicitDomain);
 
         const created = await createMySubscription({
           userId: ctx.userId,
           name,
           collectionId: targetCollection.id,
           iconRef,
-          categoryId: resolvedCategory?.id ?? null,
+          categoryName: category ?? null,
           costAmount,
           costFrequency,
-          nextInvoiceDate,
+          nextInvoiceDate: boundedDate,
           notificationsIncluded,
           plan: ctx.plan,
         });
 
+        const full = await getMySubscription(ctx.userId, created.id);
+
         return {
           subscription: formatSubscriptionOutput(
-            { ...created, category: resolvedCategory?.name ?? null },
+            full ?? { ...created, category: category ?? null },
             new Map([[targetCollection.id, targetCollection.name]]),
           ),
         };
@@ -341,7 +342,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       title: 'Update subscription',
       description:
         'Update fields on an existing subscription (name, costUsd, costFrequency, nextInvoiceDate, category, domain, or notificationsIncluded). Use move_subscriptions to change its collection.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         subscriptionId: z.string().trim().min(1).describe('ID of the subscription to update.'),
         name: subscriptionNameInputSchema.optional(),
         costUsd: z.number().nonnegative().optional().describe('Updated recurring cost in USD (e.g., 19.99).'),
@@ -354,6 +355,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
         domain: z.string().trim().min(1).max(200).optional().describe('Updated brand icon domain.'),
         notificationsIncluded: z.boolean().optional(),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -371,7 +373,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       domain,
       notificationsIncluded,
     }) =>
-      runMcpTool('Failed to update subscription.', async () => {
+      runMcpTool('update_subscription', 'Failed to update subscription.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
         const hasUpdates =
@@ -387,48 +389,43 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
           throw new UserFacingError('Provide at least one field to update.');
         }
 
+        const costAmount = costUsd !== undefined ? dollarsToCents(costUsd) : undefined;
+        const boundedDate =
+          nextInvoiceDate !== undefined ? assertBoundedIsoDate(nextInvoiceDate, 'nextInvoiceDate') : undefined;
+        const iconRef = domain !== undefined ? normalizeExplicitDomain(domain) : undefined;
+        const categoryName =
+          category === undefined ? undefined : category === null || category === '' ? null : category;
+
         const existing = await getMySubscription(ctx.userId, subscriptionId);
 
         if (!existing) {
           throw new UserFacingError('Subscription not found.');
         }
 
-        let categoryId: string | null | undefined;
-        let categoryName: string | null = existing.category;
-
-        if (category !== undefined) {
-          if (category === null || category === '') {
-            categoryId = null;
-            categoryName = null;
-          } else {
-            const resolved = await createMyCategory({
-              userId: ctx.userId,
-              collectionId: existing.collectionId,
-              name: category,
-              plan: ctx.plan,
-            });
-            categoryId = resolved.id;
-            categoryName = resolved.name;
-          }
-        }
-
         const updated = await updateMySubscription({
           userId: ctx.userId,
           subscriptionId,
           name,
-          iconRef: domain !== undefined ? normalizeExplicitDomain(domain) : undefined,
-          categoryId,
-          costAmount: costUsd !== undefined ? dollarsToCents(costUsd) : undefined,
+          iconRef,
+          categoryName,
+          costAmount,
           costFrequency,
-          nextInvoiceDate,
+          nextInvoiceDate: boundedDate,
           notificationsIncluded,
+          plan: ctx.plan,
         });
 
-        const collections = await listMyCollections(ctx.userId);
+        const [full, collections] = await Promise.all([
+          getMySubscription(ctx.userId, updated.id),
+          listMyCollections(ctx.userId),
+        ]);
         const collectionNameById = new Map(collections.map((item) => [item.id, item.name]));
 
         return {
-          subscription: formatSubscriptionOutput({ ...updated, category: categoryName }, collectionNameById),
+          subscription: formatSubscriptionOutput(
+            full ?? { ...updated, category: categoryName === undefined ? existing.category : categoryName },
+            collectionNameById,
+          ),
         };
       }),
   );
@@ -439,9 +436,10 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       title: 'Deactivate subscription',
       description:
         'Mark an active subscription inactive without deleting it or its recorded invoice history. Prefer this over delete_subscription when a user cancels a service.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         subscriptionId: z.string().trim().min(1).describe('ID of the active subscription to deactivate.'),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -450,7 +448,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       },
     },
     async ({ subscriptionId }) =>
-      runMcpTool('Failed to deactivate subscription.', async () => {
+      runMcpTool('deactivate_subscription', 'Failed to deactivate subscription.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
         const existing = await getMySubscription(ctx.userId, subscriptionId);
@@ -485,12 +483,13 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       title: 'Reactivate subscription',
       description:
         'Reactivate an inactive subscription. Optionally set a custom nextInvoiceDate (today or later in the user timezone); otherwise advances the previous schedule to the next upcoming date.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         subscriptionId: z.string().trim().min(1).describe('ID of the inactive subscription to reactivate.'),
         nextInvoiceDate: isoDateInputSchema
           .optional()
           .describe('Optional next expected renewal date (YYYY-MM-DD, today or later).'),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -499,9 +498,11 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       },
     },
     async ({ subscriptionId, nextInvoiceDate }) =>
-      runMcpTool('Failed to reactivate subscription.', async () => {
+      runMcpTool('reactivate_subscription', 'Failed to reactivate subscription.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
+        const boundedDate =
+          nextInvoiceDate !== undefined ? assertBoundedIsoDate(nextInvoiceDate, 'nextInvoiceDate') : undefined;
         const existing = await getMySubscription(ctx.userId, subscriptionId);
 
         if (!existing) {
@@ -515,7 +516,8 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
         const [reactivated] = await reactivateMySubscriptions({
           userId: ctx.userId,
           subscriptionIds: [subscriptionId],
-          nextInvoiceDate,
+          nextInvoiceDate: boundedDate,
+          now: ctx.now?.(),
         });
         const collections = await listMyCollections(ctx.userId);
         const collectionNameById = new Map(collections.map((item) => [item.id, item.name]));
@@ -531,7 +533,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
     {
       title: 'Move subscriptions',
       description: 'Move one or more subscriptions into another collection (identified by ID or name).',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         subscriptionIds: z
           .array(z.string().trim().min(1))
           .min(1)
@@ -540,6 +542,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
           .describe('Subscription IDs to move.'),
         targetCollection: z.string().trim().min(1).describe('Destination collection ID or name.'),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -548,11 +551,28 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       },
     },
     async ({ subscriptionIds, targetCollection }) =>
-      runMcpTool('Failed to move subscriptions.', async () => {
+      runMcpTool('move_subscriptions', 'Failed to move subscriptions.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
-        const collections = await listMyCollections(ctx.userId);
+        const [collections, allSubscriptions] = await Promise.all([
+          listMyCollections(ctx.userId),
+          listMySubscriptions(ctx.userId),
+        ]);
         const destination = resolveCollectionMatch(collections, targetCollection);
+        const byId = new Map(allSubscriptions.map((row) => [row.id, row]));
+
+        for (const id of subscriptionIds) {
+          const subscription = byId.get(id);
+
+          if (!subscription) {
+            throw new UserFacingError(`Subscription "${id}" not found.`);
+          }
+
+          if (subscription.collectionId === destination.id) {
+            throw new UserFacingError(`"${subscription.name}" is already in "${destination.name}".`);
+          }
+        }
+
         const moved = await moveMySubscriptions({
           userId: ctx.userId,
           subscriptionIds,
@@ -577,9 +597,10 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       title: 'Delete subscription',
       description:
         'Permanently delete a subscription. Recorded invoice snapshots remain preserved in history. Prefer deactivate_subscription unless the user explicitly wants permanent removal.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         subscriptionId: z.string().trim().min(1).describe('ID of the subscription to permanently delete.'),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -588,7 +609,7 @@ export function registerSubscriptionTools(server: McpServer, ctx: McpAuthContext
       },
     },
     async ({ subscriptionId }) =>
-      runMcpTool('Failed to delete subscription.', async () => {
+      runMcpTool('delete_subscription', 'Failed to delete subscription.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
         const existing = await getMySubscription(ctx.userId, subscriptionId);

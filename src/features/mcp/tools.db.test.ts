@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 import { describe, expect, it } from 'vitest';
 
-import { createMyCategory } from '@/features/categories/server';
+import { createMyCategory, listMyCategories } from '@/features/categories/server';
 import { createMyCollection } from '@/features/collections/server';
 import type { McpAuthContext } from '@/features/mcp/context';
 import { handleAuthRouteRequest } from '@/features/mcp/discovery';
@@ -18,7 +18,7 @@ import { DEV_PLAN_COOKIE } from '@/features/plans/server';
 import { createMySubscription } from '@/features/subscriptions/server';
 import { generateId } from '@/lib/data-utils';
 import { db } from '@/lib/db';
-import { oauthConsent, session as sessionTable } from '@/lib/db/auth-schema';
+import { oauthClient, oauthConsent, session as sessionTable } from '@/lib/db/auth-schema';
 import { subscriptionInvoiceTable } from '@/lib/db/invoice-schema';
 import { subscriptionTable } from '@/lib/db/subscription-schema';
 import { seedAccount } from '@/test/db';
@@ -136,12 +136,13 @@ async function mintOAuthAccessToken(
 }
 
 describe('MCP read and invoice tools', () => {
-  it('returns accurate collection totals, filters, cost summaries, projected renewals, and recorded invoice snapshots', async () => {
+  it('returns accurate collection totals, timezone-aware projections, forward nextRenewal, and full recorded totals', async () => {
     const { userId, collectionId: personalId } = await seedAccount({ timeZone: 'America/New_York' });
     const work = await createMyCollection({ userId, name: 'Work', plan: 'pro' });
     const streaming = await createMyCategory({ userId, collectionId: personalId, name: 'Streaming', plan: 'pro' });
     const devTools = await createMyCategory({ userId, collectionId: work.id, name: 'Developer Tools', plan: 'pro' });
 
+    // Stale monthly schedule (2026-09-05) should project forward to 2026-10-05, not report a past nextRenewal.
     const netflix = await createMySubscription({
       userId,
       collectionId: personalId,
@@ -150,7 +151,7 @@ describe('MCP read and invoice tools', () => {
       categoryId: streaming.id,
       costAmount: 1599,
       costFrequency: 'monthly',
-      nextInvoiceDate: '2026-10-08',
+      nextInvoiceDate: '2026-09-05',
       plan: 'pro',
     });
     await createMySubscription({
@@ -174,7 +175,7 @@ describe('MCP read and invoice tools', () => {
         iconRef: 'netflix.com',
         category: 'Streaming',
         amount: 1599,
-        invoiceDate: '2026-09-08',
+        invoiceDate: '2026-09-05',
       },
       {
         userId,
@@ -183,17 +184,18 @@ describe('MCP read and invoice tools', () => {
         name: 'Netflix',
         iconRef: 'netflix.com',
         category: 'Streaming',
-        amount: 1599,
-        invoiceDate: '2026-08-08',
+        amount: 1499,
+        invoiceDate: '2026-08-05',
       },
     ]);
 
+    // 2026-10-06T02:00:00Z is still 2026-10-05 22:00 in America/New_York.
     const mcp = await connectInMemoryMcpClient({
       userId,
       clientId: 'client_1',
       scopes: new Set(['subscriptions:read']),
       plan: 'pro',
-      now: () => new Date('2026-10-05T15:00:00Z'),
+      now: () => new Date('2026-10-06T02:00:00Z'),
     });
 
     try {
@@ -211,13 +213,21 @@ describe('MCP read and invoice tools', () => {
       expect(filteredSubs.count).toBe(1);
       expect(filteredSubs.subscriptions[0].name).toBe('GitHub Copilot');
 
+      // Unknown parameter must be rejected rather than silently stripped.
+      const unknownArg = await mcp.callTool('list_subscriptions', { collectionId: work.id });
+      expect(unknownArg.isError).toBe(true);
+
       const summaryRes = await mcp.callJson<{
+        asOfDate: string;
         effectiveMonthlyCents: number;
         effectiveYearlyCents: number;
+        nextRenewal: { name: string; date: string };
         note: string;
       }>('get_cost_summary', { collection: 'Personal' });
+      expect(summaryRes.asOfDate).toBe('2026-10-05');
       expect(summaryRes.effectiveMonthlyCents).toBe(1599);
       expect(summaryRes.effectiveYearlyCents).toBe(19188);
+      expect(summaryRes.nextRenewal).toMatchObject({ name: 'Netflix', date: '2026-10-05' });
       expect(summaryRes.note).toContain('not confirmed payments');
 
       const upcomingRes = await mcp.callJson<{ count: number; totalCents: number; note: string }>(
@@ -228,29 +238,42 @@ describe('MCP read and invoice tools', () => {
       expect(upcomingRes.totalCents).toBe(13599);
       expect(upcomingRes.note).toContain('not confirmed payments');
 
+      const monthRes = await mcp.callJson<{ range: { startDate: string; endDate: string }; count: number }>(
+        'list_upcoming_invoices',
+        { month: '2026-10', collection: 'Personal' },
+      );
+      expect(monthRes.range).toEqual({ startDate: '2026-10-05', endDate: '2026-10-31' });
+      expect(monthRes.count).toBe(1);
+
       const recordedRes = await mcp.callJson<{ count: number; totalCents: number; note: string }>(
         'list_recorded_invoices',
-        {
-          startDate: '2026-09-01',
-          endDate: '2026-09-30',
-          collection: 'Personal',
-        },
+        { month: '2026-09', collection: 'Personal' },
       );
       expect(recordedRes.count).toBe(1);
       expect(recordedRes.totalCents).toBe(1599);
       expect(recordedRes.note).toContain('not proof that a payment succeeded');
 
-      const truncatedRes = await mcp.callJson<{ count: number; truncated: boolean }>('list_recorded_invoices', {
-        limit: 1,
-      });
+      // Truncated page still reports the full matching count and total.
+      const truncatedRes = await mcp.callJson<{
+        count: number;
+        totalMatchingCount: number;
+        truncated: boolean;
+        totalCents: number;
+      }>('list_recorded_invoices', { limit: 1 });
       expect(truncatedRes.count).toBe(1);
+      expect(truncatedRes.totalMatchingCount).toBe(2);
       expect(truncatedRes.truncated).toBe(true);
+      expect(truncatedRes.totalCents).toBe(3098);
 
       const subDetail = await mcp.callJson<{
-        upcomingProjectedCharges: unknown[];
+        upcomingProjectedCharges: { date: string }[];
         recentRecordedInvoices: unknown[];
       }>('get_subscription', { subscriptionId: netflix.id });
-      expect(subDetail.upcomingProjectedCharges).toHaveLength(3);
+      expect(subDetail.upcomingProjectedCharges.map((item) => item.date)).toEqual([
+        '2026-10-05',
+        '2026-11-05',
+        '2026-12-05',
+      ]);
       expect(subDetail.recentRecordedInvoices).toHaveLength(2);
     } finally {
       await mcp.close();
@@ -258,9 +281,9 @@ describe('MCP read and invoice tools', () => {
   });
 });
 
-describe('MCP write tools, scopes, and cross-user isolation', () => {
-  it('supports create, update, deactivate, reactivate, move, delete, and collection mutations while enforcing ownership and scopes', async () => {
-    const alice = await seedAccount();
+describe('MCP write tools, transactions, scopes, and cross-user isolation', () => {
+  it('handles full subscription/collection lifecycle, atomic category creation, and cross-user isolation', async () => {
+    const alice = await seedAccount({ timeZone: 'America/New_York' });
     const bob = await seedAccount();
     const bobSub = await createMySubscription({
       userId: bob.userId,
@@ -269,47 +292,56 @@ describe('MCP write tools, scopes, and cross-user isolation', () => {
       iconRef: 'example.com',
       costAmount: 5000,
       costFrequency: 'monthly',
-      nextInvoiceDate: '2027-01-15',
+      nextInvoiceDate: '2026-11-15',
       plan: 'pro',
     });
-
-    // Read-only scope must be blocked from mutations.
-    const readOnly = await connectInMemoryMcpClient({
-      userId: alice.userId,
-      clientId: 'client_ro',
-      scopes: new Set(['subscriptions:read']),
-      plan: 'pro',
-    });
-    try {
-      const denied = await readOnly.callTool('create_collection', { name: 'Business' });
-      expect(denied.isError).toBe(true);
-      expect(denied.text).toContain('subscriptions:write');
-    } finally {
-      await readOnly.close();
-    }
 
     const rw = await connectInMemoryMcpClient({
       userId: alice.userId,
       clientId: 'client_rw',
       scopes: new Set(['subscriptions:read', 'subscriptions:write']),
       plan: 'pro',
+      now: () => new Date('2026-10-05T15:00:00Z'),
     });
 
     try {
-      // Single collection auto-selected; popular domain inferred; new category created by name.
+      // Single collection auto-selected; popular domain inferred; new category created atomically.
       const created = await rw.callJson<{
-        subscription: { id: string; domain: string; costAmountCents: number; category: string };
+        subscription: { id: string; domain: string | null; costAmountCents: number; category: string };
       }>('create_subscription', {
         name: 'Spotify',
         costUsd: 11.99,
         costFrequency: 'monthly',
-        nextInvoiceDate: '2027-02-01',
+        nextInvoiceDate: '2026-10-15',
         category: 'Audio',
       });
       const sub = created.subscription;
       expect(sub.domain).toBe('spotify.com');
       expect(sub.costAmountCents).toBe(1199);
       expect(sub.category).toBe('Audio');
+
+      // Unknown service gets fallback placeholder internally, exposed as domain: null.
+      const unknownService = await rw.callJson<{ subscription: { id: string; domain: string | null } }>(
+        'create_subscription',
+        {
+          name: 'Neighborhood Compost Club',
+          costUsd: 15,
+          costFrequency: 'monthly',
+          nextInvoiceDate: '2026-10-20',
+        },
+      );
+      expect(unknownService.subscription.domain).toBeNull();
+
+      // Invalid update must not create an orphan category.
+      const categoriesBefore = await listMyCategories(alice.userId, alice.collectionId);
+      const invalidUpdate = await rw.callTool('update_subscription', {
+        subscriptionId: sub.id,
+        category: 'Should Never Exist',
+        costUsd: 12.999,
+      });
+      expect(invalidUpdate.isError).toBe(true);
+      const categoriesAfter = await listMyCategories(alice.userId, alice.collectionId);
+      expect(categoriesAfter).toHaveLength(categoriesBefore.length);
 
       // Record an invoice snapshot so we can prove delete preserves invoice history.
       await db.insert(subscriptionInvoiceTable).values({
@@ -320,7 +352,7 @@ describe('MCP write tools, scopes, and cross-user isolation', () => {
         iconRef: 'spotify.com',
         category: 'Audio',
         amount: 1199,
-        invoiceDate: '2026-12-01',
+        invoiceDate: '2026-09-15',
       });
 
       const updated = await rw.callJson<{
@@ -338,14 +370,13 @@ describe('MCP write tools, scopes, and cross-user isolation', () => {
       });
       expect(deactivated.subscription.status).toBe('inactive');
 
+      // Reactivating without a custom date uses ctx.now (2026-10-05) and keeps 2026-10-15.
       const reactivated = await rw.callJson<{ subscription: { status: string; nextInvoiceDate: string } }>(
         'reactivate_subscription',
-        {
-          subscriptionId: sub.id,
-          nextInvoiceDate: '2027-03-01',
-        },
+        { subscriptionId: sub.id },
       );
-      expect(reactivated.subscription.nextInvoiceDate).toBe('2027-03-01');
+      expect(reactivated.subscription.status).toBe('active');
+      expect(reactivated.subscription.nextInvoiceDate).toBe('2026-10-15');
 
       await rw.callJson('create_collection', { name: 'Business' });
 
@@ -354,6 +385,14 @@ describe('MCP write tools, scopes, and cross-user isolation', () => {
         name: 'Work',
       });
       expect(renamed.collection.name).toBe('Work');
+
+      // Moving into the same collection gives a clear domain error.
+      const sameColMove = await rw.callTool('move_subscriptions', {
+        subscriptionIds: [sub.id],
+        targetCollection: 'Personal',
+      });
+      expect(sameColMove.isError).toBe(true);
+      expect(sameColMove.text).toContain('already in "Personal"');
 
       const moved = await rw.callJson<{ movedCount: number }>('move_subscriptions', {
         subscriptionIds: [sub.id],
@@ -366,14 +405,17 @@ describe('MCP write tools, scopes, and cross-user isolation', () => {
         name: 'Notion',
         costUsd: 10,
         costFrequency: 'monthly',
-        nextInvoiceDate: '2027-02-01',
+        nextInvoiceDate: '2026-11-01',
       });
       expect(ambiguousCreate.isError).toBe(true);
       expect(ambiguousCreate.text).toContain('Available collections:');
 
-      // Cross-user isolation: Alice cannot read, update, or delete Bob's subscription.
+      // Cross-user isolation: Alice cannot read, update, move, or delete Bob's subscription.
       expect((await rw.callTool('get_subscription', { subscriptionId: bobSub.id })).isError).toBe(true);
       expect((await rw.callTool('update_subscription', { subscriptionId: bobSub.id, costUsd: 1 })).isError).toBe(true);
+      expect(
+        (await rw.callTool('move_subscriptions', { subscriptionIds: [bobSub.id], targetCollection: 'Work' })).isError,
+      ).toBe(true);
       expect((await rw.callTool('delete_subscription', { subscriptionId: bobSub.id })).isError).toBe(true);
 
       const [bobRowAfter] = await db.select().from(subscriptionTable).where(eq(subscriptionTable.id, bobSub.id));
@@ -394,8 +436,8 @@ describe('MCP write tools, scopes, and cross-user isolation', () => {
   });
 });
 
-describe('HTTP /mcp endpoint auth, CORS, Pro gating, and revocation', () => {
-  it('enforces OAuth bearer auth, Pro plan gating, immediate consent revocation, and executes JSON-RPC tool calls', async () => {
+describe('HTTP /mcp endpoint protocol, auth, scope challenges, and revocation', () => {
+  it('handles 2026-07-28 and 2025 requests, Host checks, CORS, scope challenges, Pro gating, and revocation', async () => {
     const { userId, collectionId } = await seedAccount();
     await createMySubscription({
       userId,
@@ -404,14 +446,26 @@ describe('HTTP /mcp endpoint auth, CORS, Pro gating, and revocation', () => {
       iconRef: 'linear.app',
       costAmount: 1000,
       costFrequency: 'monthly',
-      nextInvoiceDate: '2027-01-15',
+      nextInvoiceDate: '2026-11-15',
       plan: 'pro',
     });
 
+    // Reject spoofed Host header (DNS rebinding guard).
+    const badHost = await handleMcpHttpRequest(
+      new Request(MCP_URL, { method: 'POST', headers: { Host: 'evil.example' } }),
+    );
+    expect(badHost.status).toBe(403);
+
+    // Preflight allows 2026-07-28 headers (Mcp-Method, Mcp-Name, Last-Event-ID).
     const preflight = await handleMcpHttpRequest(new Request(MCP_URL, { method: 'OPTIONS' }));
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get('access-control-allow-origin')).toBe('*');
+    const allowedHeaders = preflight.headers.get('access-control-allow-headers') ?? '';
+    expect(allowedHeaders).toContain('Mcp-Method');
+    expect(allowedHeaders).toContain('Mcp-Name');
+    expect(allowedHeaders).toContain('Last-Event-ID');
 
+    // Unauthenticated request gets RFC 9728 401 challenge.
     const unauth = await handleMcpHttpRequest(
       new Request(MCP_URL, {
         method: 'POST',
@@ -423,9 +477,48 @@ describe('HTTP /mcp endpoint auth, CORS, Pro gating, and revocation', () => {
     expect(unauth.headers.get('www-authenticate')).toContain('resource_metadata=');
     expect(unauth.headers.get('access-control-expose-headers')).toContain('WWW-Authenticate');
 
+    // Token with no MCP scopes (openid only) is rejected with 403 insufficient_scope.
+    const openIdOnly = await mintOAuthAccessToken(userId, 'openid');
+    const noScopeRes = await handleMcpHttpRequest(
+      new Request(MCP_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${openIdOnly.accessToken}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      }),
+    );
+    expect(noScopeRes.status).toBe(403);
+    expect(noScopeRes.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
+
+    // Read-only token calling a write tool triggers HTTP 403 insufficient_scope step-up challenge.
+    const readOnly = await mintOAuthAccessToken(userId, 'openid subscriptions:read');
+    const stepUpRes = await handleMcpHttpRequest(
+      new Request(MCP_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${readOnly.accessToken}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name: 'create_collection', arguments: { name: 'Blocked' } },
+        }),
+      }),
+    );
+    expect(stepUpRes.status).toBe(403);
+    expect(stepUpRes.headers.get('www-authenticate')).toContain('error="insufficient_scope"');
+    expect(stepUpRes.headers.get('www-authenticate')).toContain('subscriptions:write');
+    expect(stepUpRes.headers.get('www-authenticate')).toContain('resource_metadata=');
+
     const { accessToken, clientId } = await mintOAuthAccessToken(userId);
 
-    const callToolHttp = (payload: Record<string, unknown>, extraHeaders?: Record<string, string>) =>
+    const callHttp = (payload: Record<string, unknown>, extraHeaders?: Record<string, string>) =>
       handleMcpHttpRequest(
         new Request(MCP_URL, {
           method: 'POST',
@@ -439,50 +532,61 @@ describe('HTTP /mcp endpoint auth, CORS, Pro gating, and revocation', () => {
         }),
       );
 
-    // List tools over stateless Streamable HTTP.
-    const listRes = await callToolHttp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
-    expect(listRes.status).toBe(200);
-    const listText = await listRes.text();
-    expect(listText).toContain('get_cost_summary');
-    expect(listText).toContain('list_upcoming_invoices');
-    expect(listText).toContain('create_subscription');
-
-    // Call get_cost_summary over HTTP.
-    const callRes = await callToolHttp({
+    // 2025-era stateless request succeeds.
+    const legacyCall = await callHttp({
       jsonrpc: '2.0',
-      id: 2,
+      id: 3,
       method: 'tools/call',
       params: { name: 'get_cost_summary', arguments: { collection: 'Personal' } },
     });
-    expect(callRes.status).toBe(200);
-    const callText = await callRes.text();
-    expect(callText).toContain('$10.00');
+    expect(legacyCall.status).toBe(200);
+    expect(await legacyCall.text()).toContain('$10.00');
+
+    // Modern 2026-07-28 per-request envelope with Mcp-Method and Mcp-Name succeeds.
+    const modernCall = await callHttp(
+      {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'get_cost_summary',
+          arguments: { collection: 'Personal' },
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      },
+      {
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': 'get_cost_summary',
+      },
+    );
+    expect(modernCall.status).toBe(200);
+    expect(await modernCall.text()).toContain('$10.00');
 
     // Oversized body rejected with 413.
-    const oversizedRes = await handleMcpHttpRequest(
-      new Request(MCP_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list', pad: 'x'.repeat(140 * 1024) }),
-      }),
-    );
+    const oversizedRes = await callHttp({ jsonrpc: '2.0', id: 5, method: 'tools/list', pad: 'x'.repeat(140 * 1024) });
     expect(oversizedRes.status).toBe(413);
 
     // Downgrading to Free immediately blocks /mcp with 403.
-    const freeRes = await callToolHttp(
-      { jsonrpc: '2.0', id: 4, method: 'tools/list' },
+    const freeRes = await callHttp(
+      { jsonrpc: '2.0', id: 6, method: 'tools/list' },
       { Cookie: `${DEV_PLAN_COOKIE}=free` },
     );
     expect(freeRes.status).toBe(403);
 
-    // Revoking the consent row immediately invalidates the unexpired JWT with 401.
-    await db.delete(oauthConsent).where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)));
+    // Disabling the client immediately invalidates unexpired JWTs.
+    await db.update(oauthClient).set({ disabled: true }).where(eq(oauthClient.clientId, clientId));
+    expect((await callHttp({ jsonrpc: '2.0', id: 7, method: 'tools/list' })).status).toBe(401);
+    await db.update(oauthClient).set({ disabled: false }).where(eq(oauthClient.clientId, clientId));
 
-    const revokedRes = await callToolHttp({ jsonrpc: '2.0', id: 5, method: 'tools/list' });
-    expect(revokedRes.status).toBe(401);
+    // Revoking and later re-creating a newer consent row must NOT revive pre-revocation JWTs.
+    await db
+      .update(oauthConsent)
+      .set({ createdAt: addDays(new Date(), 1) })
+      .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)));
+    expect((await callHttp({ jsonrpc: '2.0', id: 8, method: 'tools/list' })).status).toBe(401);
   });
 });

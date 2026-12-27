@@ -121,6 +121,7 @@ export async function createMySubscription(input: {
   collectionId: string;
   iconRef: string;
   categoryId?: string | null;
+  categoryName?: string | null;
   costAmount: number;
   costFrequency: SubscriptionCostFrequency;
   nextInvoiceDate: string;
@@ -141,10 +142,6 @@ export async function createMySubscription(input: {
       throw new Error('Collection not found');
     }
 
-    if (input.categoryId) {
-      await assertCategoryInCollection(input.userId, input.collectionId, input.categoryId, tx);
-    }
-
     await assertSubscriptionLimits(tx, {
       userId: input.userId,
       collectionId: input.collectionId,
@@ -152,6 +149,20 @@ export async function createMySubscription(input: {
       addingToCollection: 1,
       limits,
     });
+
+    let resolvedCategoryId = input.categoryId ?? null;
+
+    if (input.categoryName) {
+      const { categoryIdByKey } = await findOrCreateCategoriesByName(tx, {
+        userId: input.userId,
+        collectionId: input.collectionId,
+        names: [input.categoryName],
+        maxCategories: limits.maxCategoriesPerCollection,
+      });
+      resolvedCategoryId = categoryIdByKey.get(toCategoryNameKey(input.categoryName)) ?? null;
+    } else if (resolvedCategoryId) {
+      await assertCategoryInCollection(input.userId, input.collectionId, resolvedCategoryId, tx);
+    }
 
     await recordSubscriptionSave(tx, { userId: input.userId, collectionId: input.collectionId });
 
@@ -162,7 +173,7 @@ export async function createMySubscription(input: {
         name: input.name,
         collectionId: input.collectionId,
         iconRef: input.iconRef,
-        categoryId: input.categoryId ?? null,
+        categoryId: resolvedCategoryId,
         costAmount: input.costAmount,
         costFrequency: input.costFrequency,
         nextInvoiceDate: input.nextInvoiceDate,
@@ -182,11 +193,15 @@ export async function updateMySubscription(input: {
   name?: string;
   iconRef?: string;
   categoryId?: string | null;
+  categoryName?: string | null;
   costAmount?: number;
   costFrequency?: SubscriptionCostFrequency;
   nextInvoiceDate?: string;
   notificationsIncluded?: boolean;
+  plan?: PlanTier;
 }) {
+  const plan = input.categoryName ? (input.plan ?? (await getUserPlan(input.userId))) : undefined;
+
   return db.transaction(async (tx) => {
     // Lock the row so a concurrent move can't change its collection between the
     // category check and the update.
@@ -204,8 +219,23 @@ export async function updateMySubscription(input: {
       throw new Error('Subscription not found');
     }
 
-    if (input.categoryId) {
-      await assertCategoryInCollection(input.userId, current.collectionId, input.categoryId, tx);
+    let resolvedCategoryId = input.categoryId;
+
+    if (input.categoryName !== undefined) {
+      if (input.categoryName === null) {
+        resolvedCategoryId = null;
+      } else {
+        const limits = getPlanLimits(plan ?? 'pro');
+        const { categoryIdByKey } = await findOrCreateCategoriesByName(tx, {
+          userId: input.userId,
+          collectionId: current.collectionId,
+          names: [input.categoryName],
+          maxCategories: limits.maxCategoriesPerCollection,
+        });
+        resolvedCategoryId = categoryIdByKey.get(toCategoryNameKey(input.categoryName)) ?? null;
+      }
+    } else if (resolvedCategoryId) {
+      await assertCategoryInCollection(input.userId, current.collectionId, resolvedCategoryId, tx);
     }
 
     if (input.notificationsIncluded !== undefined) {
@@ -226,7 +256,7 @@ export async function updateMySubscription(input: {
       .set({
         name: input.name,
         iconRef: input.iconRef,
-        categoryId: input.categoryId,
+        categoryId: resolvedCategoryId,
         costAmount: input.costAmount,
         costFrequency: input.costFrequency,
         nextInvoiceDate: input.nextInvoiceDate,
@@ -422,14 +452,17 @@ export async function reactivateMySubscriptions(input: {
   userId: string;
   subscriptionIds: string[];
   nextInvoiceDate?: string;
+  now?: Date;
 }) {
   if (input.nextInvoiceDate && input.subscriptionIds.length !== 1) {
     throw new Error('A custom invoice date can only be used for one subscription');
   }
 
+  const now = input.now ?? new Date();
+
   return db.transaction(async (tx) => {
     // Invoice processing and notifications use the user's local date too.
-    const processingDate = await getUserLocalDate(input.userId, new Date(), tx);
+    const processingDate = await getUserLocalDate(input.userId, now, tx);
 
     if (input.nextInvoiceDate && input.nextInvoiceDate < processingDate) {
       throw new UserFacingError('Next invoice date must be today or later');

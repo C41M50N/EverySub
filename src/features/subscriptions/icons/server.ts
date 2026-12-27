@@ -24,21 +24,28 @@ export async function searchBrands(query: string): Promise<BrandSearchResult[]> 
   const url = new URL('https://api.logo.dev/search');
   url.searchParams.set('q', trimmed);
 
-  let response: Response;
+  let items: LogoDevSearchItem[];
 
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(2_000),
     });
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const parsed: unknown = await response.json();
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    items = parsed as LogoDevSearchItem[];
   } catch {
     return [];
   }
-
-  if (!response.ok) {
-    return [];
-  }
-
-  const items = (await response.json()) as LogoDevSearchItem[];
 
   return items
     .filter((item): item is LogoDevSearchItem & { domain: string } => Boolean(item.domain))

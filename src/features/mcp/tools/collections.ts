@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/server';
+import { type McpServer, requireScopes } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import { listMyCategories } from '@/features/categories/server';
@@ -13,6 +13,9 @@ import {
 } from '@/features/subscriptions/cost';
 import { listMySubscriptions } from '@/features/subscriptions/server';
 
+const requireReadScope = requireScopes('subscriptions:read');
+const requireWriteScope = requireScopes('subscriptions:write');
+
 export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) {
   server.registerTool(
     'list_collections',
@@ -20,7 +23,8 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
       title: 'List collections',
       description:
         'List all EverySub collections with active/inactive subscription counts and effective monthly and yearly USD spending totals.',
-      inputSchema: z.object({}),
+      inputSchema: z.strictObject({}),
+      scopeChallenge: requireReadScope,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -29,7 +33,7 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
       },
     },
     async () =>
-      runMcpTool('Failed to list collections.', async () => {
+      runMcpTool('list_collections', 'Failed to list collections.', async () => {
         assertMcpScope(ctx, 'subscriptions:read');
 
         const [collections, subscriptions] = await Promise.all([
@@ -93,7 +97,7 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
     {
       title: 'List categories',
       description: 'List categories in a specific collection (by ID or name) or across all collections.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         collection: z
           .string()
           .trim()
@@ -101,6 +105,7 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
           .optional()
           .describe('Collection ID or name. Omit to list all collections.'),
       }),
+      scopeChallenge: requireReadScope,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -109,7 +114,7 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
       },
     },
     async ({ collection }) =>
-      runMcpTool('Failed to list categories.', async () => {
+      runMcpTool('list_categories', 'Failed to list categories.', async () => {
         assertMcpScope(ctx, 'subscriptions:read');
 
         const collections = await listMyCollections(ctx.userId);
@@ -139,9 +144,10 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
     {
       title: 'Create collection',
       description: 'Create a new collection with starter categories.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         name: collectionNameSchema.describe('Unique name for the new collection (1-100 characters).'),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -150,7 +156,7 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
       },
     },
     async ({ name }) =>
-      runMcpTool('Failed to create collection.', async () => {
+      runMcpTool('create_collection', 'Failed to create collection.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
         const created = await createMyCollection({
@@ -173,10 +179,11 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
     {
       title: 'Rename collection',
       description: 'Rename an existing collection identified by its ID or current name.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         collection: z.string().trim().min(1).describe('Current collection ID or name.'),
         name: collectionNameSchema.describe('New unique name for the collection (1-100 characters).'),
       }),
+      scopeChallenge: requireWriteScope,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -185,7 +192,7 @@ export function registerCollectionTools(server: McpServer, ctx: McpAuthContext) 
       },
     },
     async ({ collection, name }) =>
-      runMcpTool('Failed to rename collection.', async () => {
+      runMcpTool('rename_collection', 'Failed to rename collection.', async () => {
         assertMcpScope(ctx, 'subscriptions:write');
 
         const collections = await listMyCollections(ctx.userId);

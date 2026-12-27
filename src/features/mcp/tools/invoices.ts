@@ -1,11 +1,11 @@
-import type { McpServer } from '@modelcontextprotocol/server';
-import { parseISO } from 'date-fns';
+import { type McpServer, requireScopes } from '@modelcontextprotocol/server';
+import { addMonths, parseISO } from 'date-fns';
 import { z } from 'zod';
 
 import { listMyCollections } from '@/features/collections/server';
 import { buildCategoryBreakdown } from '@/features/dashboard/domain';
-import { projectInvoices, summarizeInvoices } from '@/features/invoices/domain';
-import { listMyInvoices } from '@/features/invoices/server';
+import { projectInvoices, summarizeInvoices, toDateKey } from '@/features/invoices/domain';
+import { listMyInvoices, summarizeMyInvoices } from '@/features/invoices/server';
 import { assertMcpScope, type McpAuthContext } from '@/features/mcp/context';
 import {
   centsToUsd,
@@ -25,7 +25,6 @@ import { toLocalDateKey } from '@/features/notifications/time';
 import { getUserTimeZone } from '@/features/notifications/user-time-zone';
 import {
   buildMonthlyBreakdown,
-  findNextInvoice,
   formatCurrencyFromCents,
   sumEffectiveMonthlyCents,
   sumEffectiveYearlyCents,
@@ -37,6 +36,7 @@ const monthKeySchema = z
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM month format (for example, "2026-10").');
 
 const isoDateSchema = z.iso.date({ error: 'Use YYYY-MM-DD date format.' });
+const requireReadScope = requireScopes('subscriptions:read');
 
 export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
   server.registerTool(
@@ -45,7 +45,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
       title: 'Get cost summary',
       description:
         'Get effective monthly and yearly USD spending totals, active/inactive subscription counts, category breakdown, next upcoming renewal, and 12-month projected schedule for one collection or across all collections.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         collection: z
           .string()
           .trim()
@@ -53,6 +53,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
           .optional()
           .describe('Collection ID or name. Omit to summarize all collections.'),
       }),
+      scopeChallenge: requireReadScope,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -61,7 +62,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
       },
     },
     async ({ collection }) =>
-      runMcpTool('Failed to compute cost summary.', async () => {
+      runMcpTool('get_cost_summary', 'Failed to compute cost summary.', async () => {
         assertMcpScope(ctx, 'subscriptions:read');
 
         const now = ctx.now?.() ?? new Date();
@@ -79,7 +80,12 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
         const yearlyCents = Math.round(sumEffectiveYearlyCents(active));
         const today = toLocalDateKey(now, timeZone);
         const localTodayDate = parseISO(today);
-        const nextRenewal = findNextInvoice(active);
+        const collectionIdBySubId = new Map(active.map((sub) => [sub.id, sub.collectionId]));
+        const [nextProjected] = projectInvoices(active, {
+          startDate: today,
+          endDate: toDateKey(addMonths(localTodayDate, 24)),
+        });
+
         const categoryBreakdown = buildCategoryBreakdown(active).map((entry) => {
           const entryMonthlyCents = Math.round(entry.monthlyCents);
 
@@ -100,6 +106,8 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
           projectedFormatted: formatCurrencyFromCents(entry.totalCents),
         }));
 
+        const nextCollectionId = nextProjected ? (collectionIdBySubId.get(nextProjected.subscriptionId) ?? null) : null;
+
         return {
           scope: matchedCollection
             ? { kind: 'collection' as const, id: matchedCollection.id, name: matchedCollection.name }
@@ -114,17 +122,17 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
           effectiveYearlyCents: yearlyCents,
           effectiveYearlyUsd: centsToUsd(yearlyCents),
           effectiveYearlyFormatted: formatCurrencyFromCents(yearlyCents),
-          nextRenewal: nextRenewal
+          nextRenewal: nextProjected
             ? {
-                subscriptionId: nextRenewal.id,
-                name: nextRenewal.name,
-                collectionId: nextRenewal.collectionId,
-                collectionName: collectionNameById.get(nextRenewal.collectionId) ?? null,
-                date: nextRenewal.nextInvoiceDate,
-                amountCents: nextRenewal.costAmount,
-                amountUsd: centsToUsd(nextRenewal.costAmount),
-                amountFormatted: formatCurrencyFromCents(nextRenewal.costAmount),
-                frequency: nextRenewal.costFrequency,
+                subscriptionId: nextProjected.subscriptionId,
+                name: nextProjected.name,
+                collectionId: nextCollectionId,
+                collectionName: nextCollectionId ? (collectionNameById.get(nextCollectionId) ?? null) : null,
+                date: nextProjected.date,
+                amountCents: nextProjected.amount,
+                amountUsd: centsToUsd(nextProjected.amount),
+                amountFormatted: formatCurrencyFromCents(nextProjected.amount),
+                frequency: nextProjected.frequency,
               }
             : null,
           categoryBreakdown,
@@ -139,8 +147,8 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
     {
       title: 'List upcoming invoices',
       description:
-        'List projected upcoming renewal charges for the next N days (default 30) or for a specific month (YYYY-MM). Optionally filter by collection (ID or name).',
-      inputSchema: z.object({
+        'List projected upcoming renewal charges for the next N days (default 30) or for a specific current/future month (YYYY-MM, up to 24 months ahead). Optionally filter by collection (ID or name).',
+      inputSchema: z.strictObject({
         days: z
           .number()
           .int()
@@ -152,7 +160,9 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
           ),
         month: monthKeySchema
           .optional()
-          .describe('Specific month to project in YYYY-MM format. Do not combine with "days".'),
+          .describe(
+            'Current or future month to project in YYYY-MM format (up to 24 months ahead). Do not combine with "days".',
+          ),
         collection: z
           .string()
           .trim()
@@ -160,6 +170,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
           .optional()
           .describe('Collection ID or name. Omit to include all collections.'),
       }),
+      scopeChallenge: requireReadScope,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -168,7 +179,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
       },
     },
     async ({ days, month, collection }) =>
-      runMcpTool('Failed to list upcoming invoices.', async () => {
+      runMcpTool('list_upcoming_invoices', 'Failed to list upcoming invoices.', async () => {
         assertMcpScope(ctx, 'subscriptions:read');
 
         const now = ctx.now?.() ?? new Date();
@@ -228,7 +239,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
       title: 'List recorded invoices',
       description:
         'List recorded invoice schedule snapshots for a month (YYYY-MM) or inclusive date range (startDate/endDate), optionally filtered by collection or subscriptionId.',
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         month: monthKeySchema
           .optional()
           .describe('Specific month in YYYY-MM format. Do not combine with startDate or endDate.'),
@@ -251,6 +262,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
             `Maximum number of recorded invoices to return (1-${MAX_RECORDED_LIMIT}, default ${DEFAULT_RECORDED_LIMIT}).`,
           ),
       }),
+      scopeChallenge: requireReadScope,
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -259,33 +271,38 @@ export function registerInvoiceTools(server: McpServer, ctx: McpAuthContext) {
       },
     },
     async ({ month, startDate, endDate, collection, subscriptionId, limit }) =>
-      runMcpTool('Failed to list recorded invoices.', async () => {
+      runMcpTool('list_recorded_invoices', 'Failed to list recorded invoices.', async () => {
         assertMcpScope(ctx, 'subscriptions:read');
 
         const range = resolveRecordedRange({ month, startDate, endDate });
         const collections = await listMyCollections(ctx.userId);
         const collectionNameById = new Map(collections.map((item) => [item.id, item.name]));
         const matchedCollection = collection ? resolveCollectionMatch(collections, collection) : null;
-
-        // Fetch one extra row to report accurately whether results were truncated.
-        const rows = await listMyInvoices(ctx.userId, {
+        const filter = {
           collectionId: matchedCollection?.id,
           subscriptionId,
           startDate: range.startDate,
           endDate: range.endDateExclusive,
-          limit: limit + 1,
-        });
+        };
 
+        // Fetch one extra row to detect truncation without a second query on small pages.
+        const rows = await listMyInvoices(ctx.userId, { ...filter, limit: limit + 1 });
         const truncated = rows.length > limit;
         const page = truncated ? rows.slice(0, limit) : rows;
-        const totalCents = page.reduce((sum, row) => sum + row.amount, 0);
+        const fullSummary = truncated
+          ? await summarizeMyInvoices(ctx.userId, filter)
+          : {
+              count: page.length,
+              totalCents: page.reduce((sum, row) => sum + row.amount, 0),
+            };
 
         return {
           count: page.length,
+          totalMatchingCount: fullSummary.count,
           truncated,
-          totalCents,
-          totalUsd: centsToUsd(totalCents),
-          totalFormatted: formatCurrencyFromCents(totalCents),
+          totalCents: fullSummary.totalCents,
+          totalUsd: centsToUsd(fullSummary.totalCents),
+          totalFormatted: formatCurrencyFromCents(fullSummary.totalCents),
           invoices: page.map((row) => ({
             id: row.id,
             subscriptionId: row.subscriptionId,
