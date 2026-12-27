@@ -5,7 +5,7 @@ import { requireAuthMiddleware } from '@/features/auth/middleware';
 import { getOAuthConsentDetails, getOAuthLoginPromptDetails } from '@/features/mcp/oauth';
 
 const oauthSearchInputSchema = z.object({
-  search: z.string(),
+  search: z.string().max(4096),
 });
 
 export const getOAuthLoginPrompt = createServerFn({ method: 'GET' })

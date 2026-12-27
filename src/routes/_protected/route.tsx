@@ -2,13 +2,16 @@ import { Outlet, createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
 import { requireSession } from '@/features/auth/require-session';
+import { getRawLocationSearch } from '@/features/mcp/oauth-search';
 
 // Keep `ssr: 'data-only'` (not `false`) so `beforeLoad` still runs on the
 // server and redirects unauthenticated requests at the HTTP layer.
 export const Route = createFileRoute('/_protected')({
   ssr: 'data-only',
   beforeLoad: async ({ location }) => {
-    const session = await requireSession(location.href);
+    const rawSearch = getRawLocationSearch();
+    const redirectTo = `${location.pathname}${rawSearch}${location.hash}`;
+    const session = await requireSession(redirectTo);
 
     return { user: session.user };
   },

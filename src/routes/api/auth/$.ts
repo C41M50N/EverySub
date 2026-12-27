@@ -7,7 +7,6 @@ export const Route = createFileRoute('/api/auth/$')({
     handlers: {
       GET: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
       POST: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
-      DELETE: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
       OPTIONS: ({ request }: { request: Request }) => handleAuthRouteRequest(request),
     },
   },

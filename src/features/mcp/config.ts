@@ -15,6 +15,7 @@ export type ScopeDisplayItem = {
 };
 
 const OIDC_IDENTITY_SCOPES = new Set(['openid', 'profile', 'email']);
+const KNOWN_SCOPES = new Set<string>(MCP_OAUTH_SCOPES);
 
 export function getAuthIssuer(baseUrl: string): string {
   return new URL(baseUrl).origin;
@@ -47,7 +48,7 @@ export function parseScopeParam(rawScope: string | null | undefined): string[] {
 /**
  * Turns raw OAuth scope strings into deduplicated, user-facing permission items
  * for the consent screen, ordering subscription access ahead of background
- * refresh and account identity scopes.
+ * refresh, account identity, and any unrecognized scope tokens.
  */
 export function describeOAuthScopes(scopes: readonly string[]): ScopeDisplayItem[] {
   const scopeSet = new Set(scopes);
@@ -75,7 +76,7 @@ export function describeOAuthScopes(scopes: readonly string[]): ScopeDisplayItem
     items.push({
       key: 'offline_access',
       label: 'Stay connected',
-      description: 'Refresh access automatically until you disconnect this client in EverySub.',
+      description: 'Refresh access automatically so you do not need to sign in every hour.',
     });
   }
 
@@ -84,6 +85,18 @@ export function describeOAuthScopes(scopes: readonly string[]): ScopeDisplayItem
       key: 'identity',
       label: 'Verify your EverySub account',
       description: 'Confirm your account identity, name, and email address.',
+    });
+  }
+
+  for (const scope of scopeSet) {
+    if (KNOWN_SCOPES.has(scope)) {
+      continue;
+    }
+
+    items.push({
+      key: scope,
+      label: scope,
+      description: 'Additional permission requested by this client.',
     });
   }
 

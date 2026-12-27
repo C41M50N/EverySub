@@ -257,10 +257,6 @@ export const oauthClientAssertion = pgTable('oauth_client_assertion', {
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
-  oauthClients: many(oauthClient),
-  oauthRefreshTokens: many(oauthRefreshToken),
-  oauthAccessTokens: many(oauthAccessToken),
-  oauthConsents: many(oauthConsent),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({

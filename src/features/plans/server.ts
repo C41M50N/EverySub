@@ -40,7 +40,13 @@ function readCookieValue(cookieHeader: string | null | undefined, name: string):
     }
 
     if (part.slice(0, separator).trim() === name) {
-      return decodeURIComponent(part.slice(separator + 1).trim());
+      const rawValue = part.slice(separator + 1).trim();
+
+      try {
+        return decodeURIComponent(rawValue);
+      } catch {
+        return null;
+      }
     }
   }
 

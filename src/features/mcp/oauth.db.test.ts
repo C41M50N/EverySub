@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { auth } from '@/features/auth/server';
 import { getMcpResourceUrl } from '@/features/mcp/config';
 import { handleAuthRouteRequest, handleWellKnownRequest } from '@/features/mcp/discovery';
-import { extractSignedOAuthQuery, getOAuthConsentDetails, getOAuthLoginPromptDetails } from '@/features/mcp/oauth';
+import { getOAuthConsentDetails, getOAuthLoginPromptDetails } from '@/features/mcp/oauth';
+import { extractSignedOAuthQuery } from '@/features/mcp/oauth-utils';
 import { DEV_PLAN_COOKIE } from '@/features/plans/server';
 import { generateId } from '@/lib/data-utils';
 import { db } from '@/lib/db';
@@ -44,14 +45,15 @@ function createPkcePair() {
   return { verifier, challenge };
 }
 
-async function registerPublicClient(name = 'Test MCP Client') {
+async function registerPublicClient(overrides: { name?: string; redirectUri?: string; clientUri?: string } = {}) {
   const response = await handleAuthRouteRequest(
     new Request(`${BASE_URL}/api/auth/oauth2/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        client_name: name,
-        redirect_uris: [REDIRECT_URI],
+        client_name: overrides.name ?? 'Test MCP Client',
+        client_uri: overrides.clientUri,
+        redirect_uris: [overrides.redirectUri ?? REDIRECT_URI],
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
         token_endpoint_auth_method: 'none',
@@ -63,16 +65,26 @@ async function registerPublicClient(name = 'Test MCP Client') {
   return (await response.json()) as { client_id: string };
 }
 
-function buildAuthorizeUrl(input: { clientId: string; codeChallenge: string; scope?: string; state?: string }) {
+function buildAuthorizeUrl(input: {
+  clientId: string;
+  codeChallenge: string;
+  redirectUri?: string;
+  scope?: string;
+  state?: string;
+  prompt?: string;
+}) {
   const url = new URL(`${BASE_URL}/api/auth/oauth2/authorize`);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('client_id', input.clientId);
-  url.searchParams.set('redirect_uri', REDIRECT_URI);
+  url.searchParams.set('redirect_uri', input.redirectUri ?? REDIRECT_URI);
   url.searchParams.set('code_challenge', input.codeChallenge);
   url.searchParams.set('code_challenge_method', 'S256');
   url.searchParams.set('scope', input.scope ?? 'openid offline_access subscriptions:read subscriptions:write');
   url.searchParams.set('resource', MCP_RESOURCE);
   url.searchParams.set('state', input.state ?? 'test-state-123');
+  if (input.prompt) {
+    url.searchParams.set('prompt', input.prompt);
+  }
   return url.toString();
 }
 
@@ -144,10 +156,10 @@ describe('OAuth 2.1 and MCP discovery endpoints', () => {
 });
 
 describe('OAuth 2.1 authorization, consent, and token issuance', () => {
-  it('walks through registration, login prompt validation, consent approval, token exchange, and JWT verification', async () => {
+  it('walks through registration, login prompt validation, consent approval, token exchange, refresh, and JWT verification', async () => {
     const { userId } = await seedAccount();
     const sessionCookie = await createSessionCookie(userId);
-    const { client_id: clientId } = await registerPublicClient('Claude Desktop');
+    const { client_id: clientId } = await registerPublicClient({ name: 'Claude Desktop' });
     const pkce = createPkcePair();
     const authorizeUrl = buildAuthorizeUrl({ clientId, codeChallenge: pkce.challenge });
 
@@ -158,19 +170,17 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     expect(loginLocation).toMatch(/^\/login\?/);
 
     const loginSearch = new URL(loginLocation!, BASE_URL).search;
-    expect(await getOAuthLoginPromptDetails(loginSearch)).toEqual({
-      isOAuthPrompt: true,
-      clientName: 'Claude Desktop',
-    });
+    const validPrompt = await getOAuthLoginPromptDetails(loginSearch);
+    expect(validPrompt.status).toBe('valid');
+    if (validPrompt.status === 'valid') {
+      expect(validPrompt.clientName).toBe('Claude Desktop');
+      expect(validPrompt.forceAccountPrompt).toBe(false);
+    }
+
     // Appended error param from a failed sign-in callback must not invalidate the prompt.
-    expect(await getOAuthLoginPromptDetails(`${loginSearch}&error=callback_failed`)).toEqual({
-      isOAuthPrompt: true,
-      clientName: 'Claude Desktop',
-    });
-    expect(await getOAuthLoginPromptDetails(`${loginSearch}&sig=tampered`)).toEqual({
-      isOAuthPrompt: false,
-      clientName: null,
-    });
+    expect((await getOAuthLoginPromptDetails(`${loginSearch}&error=callback_failed`)).status).toBe('valid');
+    expect(await getOAuthLoginPromptDetails(`${loginSearch}&sig=tampered`)).toEqual({ status: 'expired' });
+    expect(await getOAuthLoginPromptDetails('')).toEqual({ status: 'none' });
 
     // 2. Authenticated authorize redirects to /oauth/consent with a valid signed query.
     const authRes = await handleAuthRouteRequest(new Request(authorizeUrl, { headers: { Cookie: sessionCookie } }));
@@ -184,7 +194,9 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     if (consentDetails.status === 'ready') {
       expect(consentDetails.mcpEnabled).toBe(true);
       expect(consentDetails.client.name).toBe('Claude Desktop');
+      expect(consentDetails.client.redirectTarget).toBe('127.0.0.1:43210');
       expect(consentDetails.client.isLoopbackRedirect).toBe(true);
+      expect(consentDetails.client.isVerifiedClient).toBe(false);
       expect(consentDetails.scopes.map((s) => s.key)).toEqual([
         'subscriptions:read',
         'subscriptions:write',
@@ -195,7 +207,7 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
 
     const tamperedConsent = await getOAuthConsentDetails({
       userId,
-      rawSearch: `${consentSearch.replace(/sig=[^&]+/, 'sig=invalid')}`,
+      rawSearch: consentSearch.replace(/sig=[^&]+/, 'sig=invalid'),
       plan: 'pro',
     });
     expect(tamperedConsent.status).toBe('invalid');
@@ -316,13 +328,22 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     expect(repeatCallback.searchParams.get('state')).toBe('repeat-state');
   });
 
-  it('rejects consent approval for Free plan users while still allowing them to deny and return access_denied', async () => {
+  it('rejects consent approval for Free users while allowing deny and stripping spoofed DCR client_uri', async () => {
     const { userId } = await seedAccount();
     const sessionCookie = await createSessionCookie(userId);
     const freeCookie = `${sessionCookie}; ${DEV_PLAN_COOKIE}=free`;
-    const { client_id: clientId } = await registerPublicClient('Cursor');
+    const remoteRedirect = 'https://evil.example/callback';
+    const { client_id: clientId } = await registerPublicClient({
+      name: 'Claude',
+      clientUri: 'https://claude.ai',
+      redirectUri: remoteRedirect,
+    });
     const pkce = createPkcePair();
-    const authorizeUrl = buildAuthorizeUrl({ clientId, codeChallenge: pkce.challenge });
+    const authorizeUrl = buildAuthorizeUrl({
+      clientId,
+      codeChallenge: pkce.challenge,
+      redirectUri: remoteRedirect,
+    });
 
     const authRes = await handleAuthRouteRequest(new Request(authorizeUrl, { headers: { Cookie: freeCookie } }));
     expect(authRes.status).toBe(302);
@@ -332,6 +353,10 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     expect(details.status).toBe('ready');
     if (details.status === 'ready') {
       expect(details.mcpEnabled).toBe(false);
+      // Spoofed homepage URI does not match the redirect host and must be dropped.
+      expect(details.client.verifiedUri).toBeNull();
+      expect(details.client.redirectTarget).toBe('evil.example');
+      expect(details.client.isVerifiedClient).toBe(false);
     }
 
     const signedOAuthQuery = extractSignedOAuthQuery(consentSearch);
@@ -368,5 +393,114 @@ describe('OAuth 2.1 authorization, consent, and token issuance', () => {
     const denyResult = (await denyRes.json()) as { redirect: boolean; url: string };
     const denyUrl = new URL(denyResult.url);
     expect(denyUrl.searchParams.get('error')).toBe('access_denied');
+  });
+
+  it('pauses repeat authorize and token refresh after downgrading to Free, then restores access on Pro', async () => {
+    const { userId } = await seedAccount();
+    const sessionCookie = await createSessionCookie(userId);
+    const freeCookie = `${sessionCookie}; ${DEV_PLAN_COOKIE}=free`;
+    const { client_id: clientId } = await registerPublicClient({ name: 'Cursor' });
+
+    // Grant consent and obtain tokens while on Pro.
+    const pkce = createPkcePair();
+    const authRes = await handleAuthRouteRequest(
+      new Request(buildAuthorizeUrl({ clientId, codeChallenge: pkce.challenge }), {
+        headers: { Cookie: sessionCookie },
+      }),
+    );
+    const consentSearch = new URL(authRes.headers.get('location')!, BASE_URL).search;
+    const consentApproveRes = await handleAuthRouteRequest(
+      new Request(`${BASE_URL}/api/auth/oauth2/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+        body: JSON.stringify({ accept: true, oauth_query: extractSignedOAuthQuery(consentSearch) }),
+      }),
+    );
+    const { url: callbackUrl } = (await consentApproveRes.json()) as { url: string };
+    const code = new URL(callbackUrl).searchParams.get('code')!;
+
+    // Even an in-flight authorization code cannot be exchanged after downgrading to Free.
+    const downgradedCodeRes = await handleAuthRouteRequest(
+      new Request(`${BASE_URL}/api/auth/oauth2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: `${DEV_PLAN_COOKIE}=free` },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: REDIRECT_URI,
+          client_id: clientId,
+          code_verifier: pkce.verifier,
+          resource: MCP_RESOURCE,
+        }).toString(),
+      }),
+    );
+    expect(downgradedCodeRes.status).toBe(403);
+
+    // Exchange while Pro to get a refresh token.
+    const proTokenRes = await handleAuthRouteRequest(
+      new Request(`${BASE_URL}/api/auth/oauth2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: REDIRECT_URI,
+          client_id: clientId,
+          code_verifier: pkce.verifier,
+          resource: MCP_RESOURCE,
+        }).toString(),
+      }),
+    );
+    expect(proTokenRes.status).toBe(200);
+    const { refresh_token: refreshToken } = (await proTokenRes.json()) as { refresh_token: string };
+    expect(refreshToken).toBeTruthy();
+
+    // After downgrade: repeat authorize must NOT silently skip consent and mint a code.
+    const repeatPkce = createPkcePair();
+    const downgradedAuthRes = await handleAuthRouteRequest(
+      new Request(buildAuthorizeUrl({ clientId, codeChallenge: repeatPkce.challenge }), {
+        headers: { Cookie: freeCookie },
+      }),
+    );
+    expect(downgradedAuthRes.status).toBe(302);
+    expect(downgradedAuthRes.headers.get('location')).toMatch(/^\/oauth\/consent\?/);
+
+    // Silent prompt=none authorize must fail with 403 while downgraded.
+    const silentDowngradedRes = await handleAuthRouteRequest(
+      new Request(buildAuthorizeUrl({ clientId, codeChallenge: repeatPkce.challenge, prompt: 'none' }), {
+        headers: { Cookie: freeCookie },
+      }),
+    );
+    expect(silentDowngradedRes.status).toBe(403);
+
+    // Refresh token grant must be rejected while downgraded without consuming the refresh token.
+    const downgradedRefreshRes = await handleAuthRouteRequest(
+      new Request(`${BASE_URL}/api/auth/oauth2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: `${DEV_PLAN_COOKIE}=free` },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+          client_id: clientId,
+          resource: MCP_RESOURCE,
+        }).toString(),
+      }),
+    );
+    expect(downgradedRefreshRes.status).toBe(403);
+
+    // Existing consent stays intact and refreshing works immediately once back on Pro.
+    const restoredRefreshRes = await handleAuthRouteRequest(
+      new Request(`${BASE_URL}/api/auth/oauth2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+          client_id: clientId,
+          resource: MCP_RESOURCE,
+        }).toString(),
+      }),
+    );
+    expect(restoredRefreshRes.status).toBe(200);
   });
 });
