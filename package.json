@@ -23,6 +23,7 @@
     "jobs:run": "varlock run -- bun src/jobs/run-scheduled-jobs.ts",
     "email:dev": "email dev --dir src/features/notifications/email/previews --port 3030",
     "import:eval": "varlock run -- bun scripts/smart-import-eval.ts",
+    "mcp:eval": "VARLOCK_ENV=test varlock run -- bun scripts/mcp-eval.ts",
     "db:check": "varlock run -- drizzle-kit check",
     "db:generate": "varlock run -- drizzle-kit generate",
     "db:migrate": "varlock run -- drizzle-kit migrate",
