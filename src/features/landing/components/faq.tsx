@@ -58,9 +58,9 @@ const QUESTIONS = [
   },
   {
     id: 'mcp',
-    question: 'When is the MCP server coming?',
+    question: 'How does the MCP server work?',
     answer:
-      'It’s in progress and will be part of Pro. Once it’s ready, you’ll be able to connect EverySub to Claude, ChatGPT, Cursor, or any other MCP client.',
+      'Pro includes EverySub’s remote MCP server at everysub.app/mcp. Connect Claude, ChatGPT, Cursor, or any OAuth-compatible MCP client to ask about renewals and spending or manage subscriptions, and disconnect clients anytime in Settings.',
   },
 ];
 

@@ -21,6 +21,7 @@ import { Route as ProtectedCCollectionIdRouteRouteImport } from './routes/_prote
 import { Route as ProtectedOauthConsentRouteImport } from './routes/_protected/oauth/consent'
 import { Route as ProtectedSettingsBillingRouteImport } from './routes/_protected/settings/billing'
 import { Route as ProtectedSettingsGeneralRouteImport } from './routes/_protected/settings/general'
+import { Route as ProtectedSettingsMcpRouteImport } from './routes/_protected/settings/mcp'
 import { Route as ProtectedSettingsNotificationsRouteImport } from './routes/_protected/settings/notifications'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiSubscriptionsExportRouteImport } from './routes/api/subscriptions/export'
@@ -93,6 +94,11 @@ const ProtectedSettingsGeneralRoute =
     path: '/general',
     getParentRoute: () => ProtectedSettingsRouteRoute,
   } as any)
+const ProtectedSettingsMcpRoute = ProtectedSettingsMcpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => ProtectedSettingsRouteRoute,
+} as any)
 const ProtectedSettingsNotificationsRoute =
   ProtectedSettingsNotificationsRouteImport.update({
     id: '/notifications',
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/oauth/consent': typeof ProtectedOauthConsentRoute
   '/settings/billing': typeof ProtectedSettingsBillingRoute
   '/settings/general': typeof ProtectedSettingsGeneralRoute
+  '/settings/mcp': typeof ProtectedSettingsMcpRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/oauth/consent': typeof ProtectedOauthConsentRoute
   '/settings/billing': typeof ProtectedSettingsBillingRoute
   '/settings/general': typeof ProtectedSettingsGeneralRoute
+  '/settings/mcp': typeof ProtectedSettingsMcpRoute
   '/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/_protected/oauth/consent': typeof ProtectedOauthConsentRoute
   '/_protected/settings/billing': typeof ProtectedSettingsBillingRoute
   '/_protected/settings/general': typeof ProtectedSettingsGeneralRoute
+  '/_protected/settings/mcp': typeof ProtectedSettingsMcpRoute
   '/_protected/settings/notifications': typeof ProtectedSettingsNotificationsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/subscriptions/export': typeof ApiSubscriptionsExportRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/oauth/consent'
     | '/settings/billing'
     | '/settings/general'
+    | '/settings/mcp'
     | '/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/oauth/consent'
     | '/settings/billing'
     | '/settings/general'
+    | '/settings/mcp'
     | '/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/_protected/oauth/consent'
     | '/_protected/settings/billing'
     | '/_protected/settings/general'
+    | '/_protected/settings/mcp'
     | '/_protected/settings/notifications'
     | '/api/auth/$'
     | '/api/subscriptions/export'
@@ -381,6 +393,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedSettingsGeneralRouteImport
       parentRoute: typeof ProtectedSettingsRouteRoute
     }
+    '/_protected/settings/mcp': {
+      id: '/_protected/settings/mcp'
+      path: '/mcp'
+      fullPath: '/settings/mcp'
+      preLoaderRoute: typeof ProtectedSettingsMcpRouteImport
+      parentRoute: typeof ProtectedSettingsRouteRoute
+    }
     '/_protected/settings/notifications': {
       id: '/_protected/settings/notifications'
       path: '/notifications'
@@ -450,6 +469,7 @@ declare module '@tanstack/react-router' {
 interface ProtectedSettingsRouteRouteChildren {
   ProtectedSettingsBillingRoute: typeof ProtectedSettingsBillingRoute
   ProtectedSettingsGeneralRoute: typeof ProtectedSettingsGeneralRoute
+  ProtectedSettingsMcpRoute: typeof ProtectedSettingsMcpRoute
   ProtectedSettingsNotificationsRoute: typeof ProtectedSettingsNotificationsRoute
   ProtectedSettingsCollectionsCollectionIdRoute: typeof ProtectedSettingsCollectionsCollectionIdRoute
 }
@@ -458,6 +478,7 @@ const ProtectedSettingsRouteRouteChildren: ProtectedSettingsRouteRouteChildren =
   {
     ProtectedSettingsBillingRoute: ProtectedSettingsBillingRoute,
     ProtectedSettingsGeneralRoute: ProtectedSettingsGeneralRoute,
+    ProtectedSettingsMcpRoute: ProtectedSettingsMcpRoute,
     ProtectedSettingsNotificationsRoute: ProtectedSettingsNotificationsRoute,
     ProtectedSettingsCollectionsCollectionIdRoute:
       ProtectedSettingsCollectionsCollectionIdRoute,

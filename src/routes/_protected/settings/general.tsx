@@ -5,13 +5,7 @@ import {
   useHydrated,
   useRouteContext,
 } from '@tanstack/react-router';
-import {
-  LogOutIcon,
-  MonitorIcon,
-  MoonIcon,
-  SunIcon,
-  TerminalIcon,
-} from 'lucide-react';
+import { LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -47,7 +41,7 @@ function GeneralSettingsPage() {
       <SettingsPageHeader
         eyebrow="Account"
         title="General"
-        description="Your Google profile, appearance, and connected tools."
+        description="Your Google profile and appearance."
       />
 
       <Card size="sm" className="gap-0 pb-0">
@@ -88,32 +82,6 @@ function GeneralSettingsPage() {
             </p>
           </div>
           <ThemeToggleGroup />
-        </CardContent>
-      </Card>
-
-      <Card size="sm">
-        <CardContent className="flex items-start gap-3">
-          <span
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-            aria-hidden
-          >
-            <TerminalIcon className="size-4.5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-medium">MCP server access</h2>
-              <span className="inline-flex h-5 items-center rounded-md bg-primary/10 px-1.5 text-[11px] font-medium text-primary">
-                Pro
-              </span>
-              <span className="inline-flex h-5 items-center rounded-md border bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
-                Coming soon
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Connect Claude, Cursor, and other MCP clients to your
-              subscriptions.
-            </p>
-          </div>
         </CardContent>
       </Card>
 

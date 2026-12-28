@@ -19,7 +19,7 @@ type Plan = {
   cta: string;
   featured?: boolean;
   intro?: string;
-  features: { label: string; comingSoon?: boolean }[];
+  features: { label: string }[];
 };
 
 const FREE_STARTER_IMPORTS = PLAN_LIMITS.free.smartImport.lifetimeSuccesses;
@@ -60,7 +60,7 @@ const PLANS: Plan[] = [
       { label: 'Renewal reminders and monthly overviews' },
       { label: 'Email, Discord, and webhook delivery' },
       { label: `Up to ${PRO_MONTHLY_IMPORTS} smart imports a month` },
-      { label: 'MCP server access', comingSoon: true },
+      { label: 'MCP server access' },
     ],
   },
   {
@@ -171,14 +171,7 @@ export function Pricing() {
                       strokeWidth={2.2}
                       className="size-4.5 shrink-0 text-brand"
                     />
-                    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      {feature.label}
-                      {feature.comingSoon && (
-                        <span className="flex h-5 items-center rounded-full border border-[#CFE3F2] bg-[#F3F8FC] px-1.75 text-[11px]/3.5 font-semibold whitespace-nowrap text-brand">
-                          Coming soon
-                        </span>
-                      )}
-                    </span>
+                    <span>{feature.label}</span>
                   </li>
                 ))}
               </ul>
