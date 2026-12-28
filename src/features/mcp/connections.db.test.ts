@@ -53,6 +53,7 @@ async function registerDcrClient(clientName: string) {
       }),
     }),
   );
+  expect(regRes.status).toBe(201);
   const { client_id: clientId } = (await regRes.json()) as { client_id: string };
   return clientId;
 }
@@ -118,6 +119,13 @@ function exchangeAuthorizationCode(input: { clientId: string; code: string; veri
   );
 }
 
+async function authorizeClient(input: { cookieHeader: string; clientId: string; scope: string }) {
+  const authCode = await issueAuthorizationCode(input);
+  const tokenRes = await exchangeAuthorizationCode({ clientId: input.clientId, ...authCode });
+  expect(tokenRes.status).toBe(200);
+  return (await tokenRes.json()) as { access_token: string; refresh_token: string };
+}
+
 function exchangeRefreshToken(input: { clientId: string; refreshToken: string }) {
   return handleAuthRouteRequest(
     new Request(`${BASE_URL}/api/auth/oauth2/token`, {
@@ -165,28 +173,19 @@ describe('MCP connected clients management', () => {
     const sharedClientId = await registerDcrClient('Claude Desktop');
     const scope = 'openid profile email offline_access subscriptions:read subscriptions:write';
 
-    const codeA = await issueAuthorizationCode({ cookieHeader: cookieA, clientId: sharedClientId, scope });
-    const tokenResA = await exchangeAuthorizationCode({ clientId: sharedClientId, ...codeA });
-    const grantA = (await tokenResA.json()) as { access_token: string; refresh_token: string };
-
-    // Also issue an authorization code that has not been exchanged yet.
+    const grantA = await authorizeClient({ cookieHeader: cookieA, clientId: sharedClientId, scope });
     const pendingCodeA = await issueAuthorizationCode({ cookieHeader: cookieA, clientId: sharedClientId, scope });
-
-    const codeB = await issueAuthorizationCode({
+    const grantB = await authorizeClient({
       cookieHeader: cookieB,
       clientId: sharedClientId,
       scope: 'openid offline_access subscriptions:read',
     });
-    const tokenResB = await exchangeAuthorizationCode({ clientId: sharedClientId, ...codeB });
-    const grantB = (await tokenResB.json()) as { access_token: string; refresh_token: string };
 
-    // Seed stored opaque access tokens for both users on the same client so we
-    // prove disconnect deletes User A's row without touching User B's row.
-    const accessTokenRowA = generateId();
+    // Better Auth mints JWTs for MCP, so seed opaque rows explicitly to verify scoped cleanup.
     const accessTokenRowB = generateId();
     await db.insert(oauthAccessToken).values([
       {
-        id: accessTokenRowA,
+        id: generateId(),
         token: `opaque-a-${generateId()}`,
         clientId: sharedClientId,
         userId: userA.userId,
@@ -226,40 +225,18 @@ describe('MCP connected clients management', () => {
     expect(preDisconnectRefresh.status).toBe(200);
     const rotatedGrantA = (await preDisconnectRefresh.json()) as { access_token: string; refresh_token: string };
 
-    // User B cannot disconnect User A's grant on the shared client.
-    expect((await disconnectMyMcpClient({ userId: userB.userId, clientId: sharedClientId })).disconnected).toBe(true);
-    expect((await callMcpListTools(rotatedGrantA.access_token)).status).toBe(200);
-
-    // Re-authorize User B so we also verify User A disconnecting does not touch User B.
-    const codeB2 = await issueAuthorizationCode({
-      cookieHeader: cookieB,
-      clientId: sharedClientId,
-      scope: 'openid offline_access subscriptions:read',
-    });
-    const tokenResB2 = await exchangeAuthorizationCode({ clientId: sharedClientId, ...codeB2 });
-    const grantB2 = (await tokenResB2.json()) as { access_token: string };
-    await db.insert(oauthAccessToken).values({
-      id: generateId(),
-      token: `opaque-b2-${generateId()}`,
-      clientId: sharedClientId,
-      userId: userB.userId,
-      scopes: ['subscriptions:read'],
-    });
-
-    // User A disconnects.
     expect((await disconnectMyMcpClient({ userId: userA.userId, clientId: sharedClientId })).disconnected).toBe(true);
     expect((await disconnectMyMcpClient({ userId: userA.userId, clientId: sharedClientId })).disconnected).toBe(false);
 
-    // Client disappears for User A while User B's grant and stored access token remain intact.
+    // User A's client is gone while User B's grant on the shared client stays intact.
     expect((await getMyMcpSettings({ userId: userA.userId, plan: 'pro' })).clients).toEqual([]);
     expect((await getMyMcpSettings({ userId: userB.userId, plan: 'pro' })).clients).toHaveLength(1);
-    expect((await callMcpListTools(grantB2.access_token)).status).toBe(200);
+    expect((await callMcpListTools(grantB.access_token)).status).toBe(200);
 
-    // User A's access token is immediately rejected by both /mcp and /oauth2/userinfo.
+    // User A's access token, refresh token, and pending authorization code are rejected immediately.
     expect((await callMcpListTools(rotatedGrantA.access_token)).status).toBe(401);
     expect((await callUserInfo(rotatedGrantA.access_token)).status).toBe(401);
 
-    // User A's refresh token and pre-disconnect pending authorization code are rejected with invalid_grant.
     const refreshAfterRes = await exchangeRefreshToken({
       clientId: sharedClientId,
       refreshToken: rotatedGrantA.refresh_token,
@@ -287,22 +264,19 @@ describe('MCP connected clients management', () => {
     ]);
     expect(remainingRefreshA).toEqual([]);
     expect(remainingAccessA).toEqual([]);
-    expect(remainingAccessB).toHaveLength(1);
+    expect(remainingAccessB).toEqual([{ id: accessTokenRowB }]);
 
-    // Reconnecting the same client works with the fresh grant while old pre-disconnect credentials stay rejected.
-    const reconnectCode = await issueAuthorizationCode({ cookieHeader: cookieA, clientId: sharedClientId, scope });
-    const reconnectTokenRes = await exchangeAuthorizationCode({ clientId: sharedClientId, ...reconnectCode });
-    expect(reconnectTokenRes.status).toBe(200);
-    const reconnectedGrant = (await reconnectTokenRes.json()) as { access_token: string };
-    expect((await callMcpListTools(reconnectedGrant.access_token)).status).toBe(200);
+    // Reconnecting works with fresh credentials while pre-disconnect pending codes stay rejected.
+    const reconnectedGrantA = await authorizeClient({ cookieHeader: cookieA, clientId: sharedClientId, scope });
+    expect((await callMcpListTools(reconnectedGrantA.access_token)).status).toBe(200);
 
-    // Pre-disconnect code cannot be exchanged even after reconnect (created before new consent).
     const staleCodeAfterReconnect = await exchangeAuthorizationCode({ clientId: sharedClientId, ...pendingCodeA });
     expect(staleCodeAfterReconnect.status).toBe(400);
     expect(await staleCodeAfterReconnect.json()).toMatchObject({ error: 'invalid_grant' });
 
-    // Unused variable check guard for initial User B grant.
-    expect(grantB.access_token).toBeTruthy();
+    // Disconnecting User B does not affect User A's active grant on the same client.
+    expect((await disconnectMyMcpClient({ userId: userB.userId, clientId: sharedClientId })).disconnected).toBe(true);
+    expect((await callMcpListTools(reconnectedGrantA.access_token)).status).toBe(200);
   });
 
   it('suppresses spoofed DCR client_uri, lists disabled clients for revocation, deduplicates tied consents, and allows Free-plan disconnects', async () => {
@@ -402,8 +376,6 @@ describe('MCP connected clients management', () => {
       canWrite: true,
     });
 
-    // DCR client never receives a Website link, lists external redirect hosts
-    // ahead of loopback, and resolves the tied consent deterministically (z-winner).
     const spoofedRow = freeSettings.clients.find((client) => client.clientId === spoofedClientId);
     expect(spoofedRow).toMatchObject({
       clientId: spoofedClientId,
@@ -417,7 +389,6 @@ describe('MCP connected clients management', () => {
       canWrite: false,
     });
 
-    // Disabled client stays visible with `disabled: true` so the user can revoke it.
     const disabledRow = freeSettings.clients.find((client) => client.clientId === disabledClientId);
     expect(disabledRow).toMatchObject({
       clientId: disabledClientId,
@@ -425,7 +396,6 @@ describe('MCP connected clients management', () => {
       disabled: true,
     });
 
-    // Disconnecting removes ALL duplicate consent rows for that client, even on Free.
     expect((await disconnectMyMcpClient({ userId, clientId: spoofedClientId })).disconnected).toBe(true);
     expect((await disconnectMyMcpClient({ userId, clientId: disabledClientId })).disconnected).toBe(true);
 
