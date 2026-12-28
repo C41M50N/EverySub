@@ -1,12 +1,13 @@
-import { and, desc, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 
 import { describeOAuthScopes, getMcpResourceUrl, type ScopeDisplayItem } from '@/features/mcp/config';
+import { ACTIVE_CONSENT_ORDER } from '@/features/mcp/grants';
 import { describeRedirectUri, resolveVerifiedClientUri } from '@/features/mcp/oauth-utils';
 import { getPlanLimits, type PlanTier } from '@/features/plans/config';
 import { getUserPlan } from '@/features/plans/server';
 import { db } from '@/lib/db';
-import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from '@/lib/db/auth-schema';
+import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, verification } from '@/lib/db/auth-schema';
 
 export type ConnectedMcpClient = {
   clientId: string;
@@ -15,6 +16,7 @@ export type ConnectedMcpClient = {
   redirectTarget: string | null;
   isLoopbackRedirect: boolean;
   isVerifiedClient: boolean;
+  disabled: boolean;
   canRead: boolean;
   canWrite: boolean;
   scopes: ScopeDisplayItem[];
@@ -51,45 +53,40 @@ function summarizeClientRedirects(input: {
   verifiedUri: string | null;
 } {
   const described = input.redirectUris.map((uri) => describeRedirectUri(uri));
-  const primary = described[0] ?? { target: null, host: null, isLoopback: false };
   const isLoopbackRedirect = described.length > 0 && described.every((item) => item.isLoopback);
 
-  let verifiedUri: string | null = null;
-  for (const item of described) {
-    verifiedUri = resolveVerifiedClientUri({
-      clientUri: input.clientUri,
-      redirectHost: item.host,
-      clientId: input.clientId,
-      isCimdClient: input.isCimdClient,
-    });
-    if (verifiedUri) {
-      break;
+  // Show external redirect hosts ahead of loopback URIs so mixed registrations
+  // cannot hide an external destination behind localhost.
+  const distinctTargets: string[] = [];
+  const ordered = [...described.filter((item) => !item.isLoopback), ...described.filter((item) => item.isLoopback)];
+
+  for (const item of ordered) {
+    if (item.target && !distinctTargets.includes(item.target)) {
+      distinctTargets.push(item.target);
     }
   }
 
-  if (!verifiedUri && input.isCimdClient) {
-    verifiedUri = resolveVerifiedClientUri({
-      clientUri: input.clientUri,
-      redirectHost: null,
-      clientId: input.clientId,
-      isCimdClient: true,
-    });
-  }
+  // Only surface a Website link when the client's identity is CIMD-backed so
+  // unverified DCR registrations cannot imply affiliation via unused redirect URIs.
+  const verifiedUri = input.isCimdClient
+    ? resolveVerifiedClientUri({
+        clientUri: input.clientUri,
+        redirectHost: null,
+        clientId: input.clientId,
+        isCimdClient: true,
+      })
+    : null;
 
   return {
-    redirectTarget: primary.target,
+    redirectTarget: distinctTargets.length > 0 ? distinctTargets.join(', ') : null,
     isLoopbackRedirect,
     verifiedUri,
   };
 }
 
-export async function getMyMcpSettings(input: {
-  userId: string;
-  plan?: PlanTier;
-  headers?: Headers;
-}): Promise<McpSettingsData> {
+export async function getMyMcpSettings(input: { userId: string; plan?: PlanTier }): Promise<McpSettingsData> {
   const [plan, rows] = await Promise.all([
-    input.plan ?? getUserPlan(input.userId, input.headers),
+    input.plan ?? getUserPlan(input.userId),
     db
       .select({
         clientId: oauthConsent.clientId,
@@ -100,13 +97,12 @@ export async function getMyMcpSettings(input: {
         clientUri: oauthClient.uri,
         redirectUris: oauthClient.redirectUris,
         clientDiscoveryId: oauthClient.clientDiscoveryId,
+        clientDisabled: oauthClient.disabled,
       })
       .from(oauthConsent)
       .innerJoin(oauthClient, eq(oauthConsent.clientId, oauthClient.clientId))
-      .where(
-        and(eq(oauthConsent.userId, input.userId), or(isNull(oauthClient.disabled), eq(oauthClient.disabled, false))),
-      )
-      .orderBy(desc(oauthConsent.updatedAt), desc(oauthConsent.createdAt), desc(oauthConsent.id)),
+      .where(eq(oauthConsent.userId, input.userId))
+      .orderBy(...ACTIVE_CONSENT_ORDER),
   ]);
 
   const seenClientIds = new Set<string>();
@@ -134,6 +130,7 @@ export async function getMyMcpSettings(input: {
       redirectTarget: redirectSummary.redirectTarget,
       isLoopbackRedirect: redirectSummary.isLoopbackRedirect,
       isVerifiedClient: isCimdClient,
+      disabled: Boolean(row.clientDisabled),
       canRead: scopeSet.has('subscriptions:read'),
       canWrite: scopeSet.has('subscriptions:write'),
       scopes: describeOAuthScopes(row.scopes),
@@ -166,6 +163,15 @@ export async function disconnectMyMcpClient(input: {
     await tx
       .delete(oauthRefreshToken)
       .where(and(eq(oauthRefreshToken.userId, input.userId), eq(oauthRefreshToken.clientId, input.clientId)));
+
+    // Invalidate any unexchanged authorization codes issued before disconnect
+    // so they cannot be redeemed even if the user immediately reconnects.
+    await tx.delete(verification).where(
+      sql`${verification.value} like '{%'
+        and (${verification.value}::jsonb ->> 'type') = 'authorization_code'
+        and (${verification.value}::jsonb ->> 'userId') = ${input.userId}
+        and (${verification.value}::jsonb -> 'query' ->> 'client_id') = ${input.clientId}`,
+    );
 
     return { disconnected: deletedConsents.length > 0 };
   });

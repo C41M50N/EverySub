@@ -17,7 +17,7 @@ export const disconnectMcpClient = createServerFn({ method: 'POST' })
   .middleware([requireAuthMiddleware])
   .validator(disconnectMcpClientInputSchema)
   .handler(async ({ context: { auth }, data }) =>
-    withUserFacingErrors('disconnectMcpClient', () =>
+    withUserFacingErrors('Failed to disconnect MCP client', () =>
       disconnectMyMcpClient({ userId: auth.userId, clientId: data.clientId }),
     ),
   );

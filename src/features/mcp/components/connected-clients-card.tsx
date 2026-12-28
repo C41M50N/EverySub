@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { ExternalLinkIcon, TerminalIcon, UnplugIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,12 +69,15 @@ export function ConnectedClientsCard({
 }) {
   const [disconnectTarget, setDisconnectTarget] =
     useState<ConnectedMcpClientItem | null>(null);
+  const headingRef = useRef<HTMLDivElement | null>(null);
 
   return (
     <>
       <Card size="sm" className="gap-0 pb-0">
         <CardHeader className="border-b pb-(--card-spacing)">
-          <CardTitle>Connected clients</CardTitle>
+          <CardTitle ref={headingRef} tabIndex={-1} className="outline-none">
+            Connected clients
+          </CardTitle>
           <CardDescription>
             MCP clients you’ve authorized to access your EverySub account.
           </CardDescription>
@@ -122,7 +125,14 @@ export function ConnectedClientsCard({
                           <span className="truncate font-medium">
                             {client.name}
                           </span>
-                          {!mcpEnabled ? (
+                          {client.disabled ? (
+                            <Badge
+                              variant="secondary"
+                              className="h-5 px-1.5 text-[11px]"
+                            >
+                              Disabled
+                            </Badge>
+                          ) : !mcpEnabled ? (
                             <Badge
                               variant="secondary"
                               className="h-5 px-1.5 text-[11px]"
@@ -195,6 +205,7 @@ export function ConnectedClientsCard({
                       type="button"
                       variant="outline"
                       size="sm"
+                      aria-label={`Disconnect ${client.name}`}
                       className="self-start border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:self-center"
                       onClick={() => setDisconnectTarget(client)}
                     >
@@ -211,6 +222,7 @@ export function ConnectedClientsCard({
 
       <DisconnectClientDialog
         client={disconnectTarget}
+        finalFocusRef={headingRef}
         onOpenChange={(open) => {
           if (!open) {
             setDisconnectTarget(null);

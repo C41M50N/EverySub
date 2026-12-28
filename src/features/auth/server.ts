@@ -12,6 +12,11 @@ import { eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 
 import { getAuthIssuer, getMcpResourceUrl, MCP_OAUTH_SCOPES } from '@/features/mcp/config';
+import {
+  getActiveConsentForClient,
+  isCredentialIssuedBeforeConsent,
+  isJwtIssuedBeforeConsent,
+} from '@/features/mcp/grants';
 import { getPlanLimits, MCP_PRO_MESSAGE } from '@/features/plans/config';
 import { getUserPlan } from '@/features/plans/server';
 import { db } from '@/lib/db';
@@ -50,20 +55,44 @@ async function assertMcpPlanEnabled(userId: string, headers: Headers | undefined
   }
 }
 
-async function resolveTokenGrantUserId(body: Record<string, unknown>): Promise<string | null> {
+type ResolvedTokenGrant = {
+  grantType: 'refresh_token' | 'authorization_code';
+  userId: string;
+  clientId: string;
+  createdAt: Date | null;
+  refreshTokenId?: string;
+};
+
+async function resolveTokenGrant(body: Record<string, unknown>): Promise<ResolvedTokenGrant | null> {
   if (body.grant_type === 'refresh_token' && typeof body.refresh_token === 'string' && body.refresh_token.length > 0) {
     const [row] = await db
-      .select({ userId: authSchema.oauthRefreshToken.userId })
+      .select({
+        id: authSchema.oauthRefreshToken.id,
+        userId: authSchema.oauthRefreshToken.userId,
+        clientId: authSchema.oauthRefreshToken.clientId,
+        createdAt: authSchema.oauthRefreshToken.createdAt,
+      })
       .from(authSchema.oauthRefreshToken)
       .where(eq(authSchema.oauthRefreshToken.token, hashStoredOAuthToken(body.refresh_token)))
       .limit(1);
 
-    return row?.userId ?? null;
+    return row
+      ? {
+          grantType: 'refresh_token',
+          userId: row.userId,
+          clientId: row.clientId,
+          createdAt: row.createdAt,
+          refreshTokenId: row.id,
+        }
+      : null;
   }
 
   if (body.grant_type === 'authorization_code' && typeof body.code === 'string' && body.code.length > 0) {
     const [row] = await db
-      .select({ value: authSchema.verification.value })
+      .select({
+        value: authSchema.verification.value,
+        createdAt: authSchema.verification.createdAt,
+      })
       .from(authSchema.verification)
       .where(eq(authSchema.verification.identifier, hashStoredOAuthToken(body.code)))
       .limit(1);
@@ -73,15 +102,46 @@ async function resolveTokenGrantUserId(body: Record<string, unknown>): Promise<s
     }
 
     try {
-      const parsed = JSON.parse(row.value) as { userId?: unknown };
+      const parsed = JSON.parse(row.value) as {
+        userId?: unknown;
+        query?: { client_id?: unknown };
+      };
+      const clientId =
+        typeof parsed.query?.client_id === 'string'
+          ? parsed.query.client_id
+          : typeof body.client_id === 'string'
+            ? body.client_id
+            : null;
 
-      return typeof parsed.userId === 'string' ? parsed.userId : null;
+      if (typeof parsed.userId === 'string' && clientId) {
+        return {
+          grantType: 'authorization_code',
+          userId: parsed.userId,
+          clientId,
+          createdAt: row.createdAt,
+        };
+      }
+
+      return null;
     } catch {
       return null;
     }
   }
 
   return null;
+}
+
+function decodeUnverifiedJwtPayload(token: string): Record<string, unknown> | null {
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }
 
 export const auth = betterAuth({
@@ -146,10 +206,59 @@ export const auth = betterAuth({
       }
 
       if (ctx.path === '/oauth2/token' && ctx.body && typeof ctx.body === 'object') {
-        const userId = await resolveTokenGrantUserId(ctx.body as Record<string, unknown>);
+        const grant = await resolveTokenGrant(ctx.body as Record<string, unknown>);
 
-        if (userId) {
-          await assertMcpPlanEnabled(userId, ctx.headers);
+        if (grant) {
+          const activeGrant = await getActiveConsentForClient(grant.userId, grant.clientId);
+          // Better Auth stores authorization_code timestamps truncated to whole
+          // seconds while refresh tokens preserve milliseconds.
+          const issuedBeforeCurrentConsent = activeGrant
+            ? grant.grantType === 'authorization_code'
+              ? isJwtIssuedBeforeConsent(
+                  grant.createdAt ? Math.floor(grant.createdAt.getTime() / 1000) : null,
+                  activeGrant.createdAt,
+                )
+              : isCredentialIssuedBeforeConsent(grant.createdAt, activeGrant.createdAt)
+            : false;
+
+          if (!activeGrant || activeGrant.clientDisabled || issuedBeforeCurrentConsent) {
+            if (grant.refreshTokenId) {
+              await db
+                .delete(authSchema.oauthRefreshToken)
+                .where(eq(authSchema.oauthRefreshToken.id, grant.refreshTokenId));
+            }
+
+            throw new APIError('BAD_REQUEST', {
+              error: 'invalid_grant',
+              error_description: 'Client access has been revoked.',
+            });
+          }
+
+          await assertMcpPlanEnabled(grant.userId, ctx.headers);
+        }
+
+        return;
+      }
+
+      if (ctx.path === '/oauth2/userinfo') {
+        const authHeader = ctx.headers?.get('authorization') ?? '';
+        const match = /^Bearer\s+(.+)$/i.exec(authHeader);
+        const claims = match?.[1] ? decodeUnverifiedJwtPayload(match[1].trim()) : null;
+        const userId = typeof claims?.sub === 'string' && claims.sub.length > 0 ? claims.sub : null;
+        const clientId = typeof claims?.azp === 'string' && claims.azp.length > 0 ? claims.azp : null;
+
+        if (userId && clientId) {
+          const activeGrant = await getActiveConsentForClient(userId, clientId);
+          const issuedBeforeCurrentConsent = activeGrant
+            ? isJwtIssuedBeforeConsent(claims?.iat, activeGrant.createdAt)
+            : false;
+
+          if (!activeGrant || activeGrant.clientDisabled || issuedBeforeCurrentConsent) {
+            throw new APIError('UNAUTHORIZED', {
+              error: 'invalid_token',
+              error_description: 'Client access has been revoked.',
+            });
+          }
         }
       }
     }),

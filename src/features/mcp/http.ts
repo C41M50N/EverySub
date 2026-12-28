@@ -4,17 +4,15 @@ import {
   hostHeaderValidationResponse,
   localhostAllowedHostnames,
 } from '@modelcontextprotocol/server';
-import { and, desc, eq } from 'drizzle-orm';
 import { ENV } from 'varlock/env';
 
 import { auth } from '@/features/auth/server';
 import { getAuthIssuer, getMcpResourceUrl, MCP_SCOPES, parseScopeParam } from '@/features/mcp/config';
 import type { McpAuthContext } from '@/features/mcp/context';
+import { getActiveConsentForClient, isJwtIssuedBeforeConsent } from '@/features/mcp/grants';
 import { createEverySubMcpServer } from '@/features/mcp/server';
 import { getPlanLimits, MCP_PRO_MESSAGE, type PlanTier } from '@/features/plans/config';
 import { getUserPlan } from '@/features/plans/server';
-import { db } from '@/lib/db';
-import { oauthClient, oauthConsent } from '@/lib/db/auth-schema';
 
 const MAX_MCP_REQUEST_BODY_BYTES = 128 * 1024;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -142,26 +140,13 @@ const protectedMcpHandler = requireMcpAuth(
 
     // Check active consent and client status so disconnecting or disabling a
     // client revokes access immediately rather than waiting for JWT expiry.
-    const [activeGrant] = await db
-      .select({
-        consentScopes: oauthConsent.scopes,
-        consentCreatedAt: oauthConsent.createdAt,
-        clientDisabled: oauthClient.disabled,
-      })
-      .from(oauthConsent)
-      .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
-      .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
-      .orderBy(desc(oauthConsent.updatedAt), desc(oauthConsent.createdAt))
-      .limit(1);
+    const activeGrant = await getActiveConsentForClient(userId, clientId);
 
-    const tokenIssuedAtSec = typeof claims.iat === 'number' ? claims.iat : null;
-    const consentCreatedAtSec = activeGrant?.consentCreatedAt
-      ? Math.floor(activeGrant.consentCreatedAt.getTime() / 1000)
-      : null;
     // Reject tokens issued before the current consent row was created so a
     // revoke-then-reconnect cycle cannot revive pre-revocation JWTs.
-    const issuedBeforeCurrentConsent =
-      tokenIssuedAtSec !== null && consentCreatedAtSec !== null && tokenIssuedAtSec < consentCreatedAtSec;
+    const issuedBeforeCurrentConsent = activeGrant
+      ? isJwtIssuedBeforeConsent(claims.iat, activeGrant.createdAt)
+      : false;
 
     if (!activeGrant || activeGrant.clientDisabled || issuedBeforeCurrentConsent) {
       return jsonRpcErrorResponse(401, 'Unauthorized: client access has been revoked.', {
@@ -175,7 +160,7 @@ const protectedMcpHandler = requireMcpAuth(
       return jsonRpcErrorResponse(403, MCP_PRO_MESSAGE);
     }
 
-    const consentedScopes = new Set(activeGrant.consentScopes);
+    const consentedScopes = new Set(activeGrant.scopes);
     const scopes = parseScopeParam(typeof claims.scope === 'string' ? claims.scope : '').filter((scope) =>
       consentedScopes.has(scope),
     );

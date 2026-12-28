@@ -5,7 +5,6 @@ import { ConnectedClientsCard } from '@/features/mcp/components/connected-client
 import { McpSetupCard } from '@/features/mcp/components/mcp-setup-card';
 import { mcpSettingsQueryOptions } from '@/features/mcp/queries';
 import { MCP_PRO_MESSAGE, PLAN_PRICING } from '@/features/plans/config';
-import { planQueryOptions } from '@/features/plans/queries';
 import {
   ProUpgradeBanner,
   SettingsPage,
@@ -15,10 +14,7 @@ import { formatDocumentTitle } from '@/lib/document-title';
 
 export const Route = createFileRoute('/_protected/settings/mcp')({
   loader: ({ context }) =>
-    Promise.all([
-      context.queryClient.ensureQueryData(mcpSettingsQueryOptions()),
-      context.queryClient.ensureQueryData(planQueryOptions()),
-    ]),
+    context.queryClient.ensureQueryData(mcpSettingsQueryOptions()),
   head: () => ({
     meta: [{ title: formatDocumentTitle('MCP · EverySub') }],
   }),
@@ -41,7 +37,7 @@ function McpSettingsPage() {
           title={MCP_PRO_MESSAGE}
           description={
             data.clients.length > 0
-              ? `Your connected clients are paused and kept intact. Upgrade ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to resume MCP access, or disconnect them anytime below.`
+              ? `Your connected clients are paused while on Free. Upgrade ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to resume MCP access (some clients may ask you to reconnect), or disconnect them anytime below.`
               : `Upgrade ($${PLAN_PRICING.pro.monthlyPriceUsd}/month or $${PLAN_PRICING.pro.annualPriceUsd}/year) to connect Claude, ChatGPT, Cursor, and other MCP clients to your subscriptions.`
           }
         />
