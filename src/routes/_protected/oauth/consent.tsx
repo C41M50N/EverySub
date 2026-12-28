@@ -336,7 +336,8 @@ function ApprovalConsentCard({
           />
           <p className="text-pretty">
             EverySub tracks expected charges only and never connects to your
-            bank. Only approve clients you recognize and trust.
+            bank. Only approve clients you recognize and trust—you can
+            disconnect them anytime in Settings → MCP.
           </p>
         </div>
 

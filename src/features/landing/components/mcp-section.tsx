@@ -24,7 +24,7 @@ export function McpSection() {
             </p>
             <span className="flex h-6.5 items-center gap-1.5 rounded-full border border-brand-bright/35 bg-brand-bright/14 px-2.5 text-[13px]/4 font-semibold text-[#8FD0F5]">
               <span className="size-1.5 rounded-full bg-brand-bright" />
-              Coming soon
+              Included in Pro
             </span>
           </div>
           <h2 className={cn('text-white', sectionHeading)}>

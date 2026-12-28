@@ -19,7 +19,7 @@ type Plan = {
   cta: string;
   featured?: boolean;
   intro?: string;
-  features: { label: string; comingSoon?: boolean }[];
+  features: string[];
 };
 
 const FREE_STARTER_IMPORTS = PLAN_LIMITS.free.smartImport.lifetimeSuccesses;
@@ -33,15 +33,11 @@ const PLANS: Plan[] = [
     period: 'forever',
     cta: 'Start free',
     features: [
-      {
-        label: `Up to ${PLAN_LIMITS.free.maxSubscriptionsPerCollection} subscriptions in one collection`,
-      },
-      { label: 'Dashboard, totals, and category breakdown' },
-      { label: 'Upcoming calendar and invoice history' },
-      { label: 'JSON and CSV import and export' },
-      {
-        label: `${FREE_STARTER_IMPORTS} starter smart imports from statements and receipts`,
-      },
+      `Up to ${PLAN_LIMITS.free.maxSubscriptionsPerCollection} subscriptions in one collection`,
+      'Dashboard, totals, and category breakdown',
+      'Upcoming calendar and invoice history',
+      'JSON and CSV import and export',
+      `${FREE_STARTER_IMPORTS} starter smart imports from statements and receipts`,
     ],
   },
   {
@@ -54,13 +50,11 @@ const PLANS: Plan[] = [
     featured: true,
     intro: 'Everything in Free, plus:',
     features: [
-      {
-        label: `Up to ${PLAN_LIMITS.pro.maxCollections} collections and ${PLAN_LIMITS.pro.maxSubscriptions} subscriptions`,
-      },
-      { label: 'Renewal reminders and monthly overviews' },
-      { label: 'Email, Discord, and webhook delivery' },
-      { label: `Up to ${PRO_MONTHLY_IMPORTS} smart imports a month` },
-      { label: 'MCP server access', comingSoon: true },
+      `Up to ${PLAN_LIMITS.pro.maxCollections} collections and ${PLAN_LIMITS.pro.maxSubscriptions} subscriptions`,
+      'Renewal reminders and monthly overviews',
+      'Email, Discord, and webhook delivery',
+      `Up to ${PRO_MONTHLY_IMPORTS} smart imports a month`,
+      'MCP server access',
     ],
   },
   {
@@ -74,9 +68,9 @@ const PLANS: Plan[] = [
     },
     cta: 'Go annual',
     features: [
-      { label: 'Everything in Pro' },
-      { label: 'Three months free compared to monthly' },
-      { label: 'One charge a year, and we’ll remind you before it renews' },
+      'Everything in Pro',
+      'Three months free compared to monthly',
+      'One charge a year, and we’ll remind you before it renews',
     ],
   },
 ];
@@ -164,21 +158,14 @@ export function Pricing() {
               <ul className="flex flex-col gap-3.5">
                 {plan.features.map((feature) => (
                   <li
-                    key={feature.label}
+                    key={feature}
                     className="flex gap-2.5 text-[15px]/5 text-ink-soft"
                   >
                     <CheckIcon
                       strokeWidth={2.2}
                       className="size-4.5 shrink-0 text-brand"
                     />
-                    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      {feature.label}
-                      {feature.comingSoon && (
-                        <span className="flex h-5 items-center rounded-full border border-[#CFE3F2] bg-[#F3F8FC] px-1.75 text-[11px]/3.5 font-semibold whitespace-nowrap text-brand">
-                          Coming soon
-                        </span>
-                      )}
-                    </span>
+                    <span>{feature}</span>
                   </li>
                 ))}
               </ul>

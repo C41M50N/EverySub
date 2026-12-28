@@ -66,7 +66,7 @@ const PRO_HIGHLIGHTS = [
   'Renewal reminders and monthly overviews',
   'Email, Discord, and webhook delivery',
   `Up to ${PLAN_LIMITS.pro.smartImport.monthlySuccesses} smart imports a month`,
-  'MCP server access (coming soon)',
+  'MCP server access',
 ];
 
 function formatDate(value: Date | string): string {

@@ -16,6 +16,7 @@ import {
   LockIcon,
   LogOutIcon,
   SparklesIcon,
+  TerminalIcon,
   UserIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -119,6 +120,7 @@ export function SettingsRail({
     notificationDestinationsQueryOptions(),
   );
   const notificationsEnabled = plan?.limits.notificationsEnabled ?? true;
+  const mcpEnabled = plan?.limits.mcpEnabled ?? true;
   const attentionCount = countAttentionDestinations(
     destinations ?? [],
     notificationsEnabled,
@@ -176,6 +178,22 @@ export function SettingsRail({
                         ? ' destination needs attention'
                         : ' destinations need attention'}
                     </span>
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/settings/mcp"
+                className={navItemClassName}
+                onClick={onNavigate}
+              >
+                <TerminalIcon aria-hidden />
+                <span className="flex-1">MCP</span>
+                {!mcpEnabled ? (
+                  <span className="inline-flex h-5 items-center gap-1 rounded-md border bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
+                    <LockIcon className="size-3" aria-hidden />
+                    Pro
                   </span>
                 ) : null}
               </Link>
